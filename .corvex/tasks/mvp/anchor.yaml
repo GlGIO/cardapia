@@ -1,5 +1,5 @@
 project: mvp
-updated_at: "2026-05-19T15:00:22Z"
+updated_at: "2026-05-19T15:07:52Z"
 spec_hash: ee014f23cea463ddeff5601d1ab920963500d23603d562a076fc690428a4672c
 intent: ""
 completed:
@@ -466,8 +466,41 @@ completed:
       files_created: []
       files_modified: []
       decisions: []
+    - id: S17
+      title: Stripe webhook (eventos + idempotência + downgrade não-destrutivo)
+      summary: |-
+        I'll review the implementation by checking the relevant files.All the key implementation areas check out. Here's my analysis:
+
+        **Webhook route (`/api/billing/webhook/route.ts`)**
+        - Uses `await req.text()` for the raw body — correct, avoids JSON parse stripping the raw bytes Stripe needs for HMAC verification.
+        - Signature verified via `stripe.webhooks.constructEvent(rawBody, sig, STRIPE_WEBHOOK_SECRET!)` — correct.
+        - Idempotency: catches PostgreSQL error `23505` (unique violation) as a duplicate signal. The spec asked for `ON CONFLICT DO NOTHING RETURNING id` (empty result, no error), but the implementation catches the unique-violation error instead. Both are functionally idempotent; the only difference is a spurious error log on duplicates, not a correctness issue.
+        - `checkout.session.completed` retrieves the full subscription and checks `active/trialing` before upgrading — correct.
+        - `customer.subscription.created/updated`: branches on `active/trialing` → upgrade, `canceled/unpaid` → downgrade — correct.
+        - `customer.subscription.deleted` → downgrade — correct.
+        - `invoice.payment_failed` → no-op, lets Stripe dunning run — correct.
+        - `invoice.paid` → idempotently syncs plan + period end, sends receipt via Resend for non-zero amounts — correct.
+
+        **Downgrade (`applyDowngrade`)**
+        - Updates `plan='free'`, clears `stripe_subscription_id` and `current_period_end`.
+        - Does NOT archive or delete dishes — non-destructive as required.
+        - If `seasonal_mode_active=true`, forces it to `false` in the same UPDATE — correct.
+        - Sends warning email via Resend — correct.
+
+        **`POST /api/dishes` quota guard**
+        - Calls `assertDishLimit(restaurant.id)` which counts `archived=false` dishes and throws `BillingError` (status 402) when `count >= dish_limit` — correct.
+        - Route handler catches `BillingError` and returns 402 — correct.
+
+        **Dashboard banner**
+        - Computes `atLimit = dishCount >= dishLimit` and renders `"Plano excedido: {dishCount}/{dishLimit} pratos"` — matches spec exactly.
+        - Banner is persistent (server-rendered, not dismissible) — correct.
+
+        No meaningful gaps found.
+      files_created: []
+      files_modified: []
+      decisions: []
 current_state:
     total_tasks: 30
-    completed_tasks: 16
-next_task: S17
+    completed_tasks: 17
+next_task: S18
 next_task_context: ""

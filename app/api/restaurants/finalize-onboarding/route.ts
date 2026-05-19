@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { log } from '@/lib/log'
+import { sendEmail } from '@/lib/email/resend'
 
 export async function POST() {
   const supabase = await createClient()
@@ -18,7 +19,7 @@ export async function POST() {
 
   const { data: restaurant, error: restError } = await service
     .from('restaurants')
-    .select('id, slug, qr_locked, qr_png_url')
+    .select('id, slug, name, qr_locked, qr_png_url')
     .eq('owner_user_id', user.id)
     .single()
 
@@ -92,6 +93,17 @@ export async function POST() {
   }
 
   log.info('qr generated', { restaurant_id: restaurant.id, route: '/api/restaurants/finalize-onboarding' })
+
+  // Fire-and-forget welcome email — do not block on it
+  void sendEmail({
+    to: user.email!,
+    template: 'welcome',
+    vars: {
+      restaurantName: restaurant.name,
+      menuUrl: menuUrl,
+      qrUrl: qr_url,
+    },
+  })
 
   return NextResponse.json({ qr_url })
 }

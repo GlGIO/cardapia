@@ -1,15 +1,13 @@
 import 'server-only'
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
-import { Resend } from 'resend'
 import * as Sentry from '@sentry/nextjs'
 import { stripe } from '@/lib/billing/stripe'
 import { createServiceClient } from '@/lib/supabase/service'
 import { log } from '@/lib/log'
+import { sendEmail } from '@/lib/email/resend'
 
 export const dynamic = 'force-dynamic'
-
-const FROM_EMAIL = 'no-reply@cardapio.ai'
 
 function priceIdToPlan(priceId: string): 'starter' | 'pro' | null {
   if (priceId === process.env.BILLING_STRIPE_PRICE_STARTER) return 'starter'
@@ -111,18 +109,10 @@ async function applyDowngrade(subscription: Stripe.Subscription) {
   // Send downgrade notice
   const email = await getOwnerEmail(restaurant.owner_user_id)
   if (email) {
-    const resend = new Resend(process.env.RESEND_API_KEY)
-    await resend.emails.send({
-      from: FROM_EMAIL,
+    await sendEmail({
       to: email,
-      subject: 'Sua assinatura foi encerrada — Cardápio.AI',
-      html: `
-        <p>Olá,</p>
-        <p>Sua assinatura do Cardápio.AI foi encerrada e sua conta foi migrada para o plano gratuito.</p>
-        <p>Seus pratos e cardápio continuam ativos. Algumas funcionalidades foram desativadas conforme os limites do plano gratuito.</p>
-        <p>Para reativar, acesse o <a href="${process.env.NEXT_PUBLIC_APP_BASE_URL}/dashboard/billing">painel de cobrança</a>.</p>
-        <p>Cardápio.AI</p>
-      `,
+      template: 'downgrade_notice',
+      vars: { restaurantName: restaurant.name },
     })
   }
 }
@@ -232,17 +222,25 @@ export async function POST(req: NextRequest) {
               style: 'currency',
               currency: 'BRL',
             }).format(invoice.amount_paid / 100)
-            const resend = new Resend(process.env.RESEND_API_KEY)
-            await resend.emails.send({
-              from: FROM_EMAIL,
+            const date = new Intl.DateTimeFormat('pt-BR', {
+              timeZone: 'America/Sao_Paulo',
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+            }).format(new Date(invoice.created * 1000))
+            const priceDetails = invoice.lines?.data[0]?.pricing?.price_details?.price
+            const priceId = (typeof priceDetails === 'string' ? priceDetails : priceDetails?.id) ?? ''
+            const plan = priceIdToPlan(priceId) ?? ('starter' as const)
+            await sendEmail({
               to: email,
-              subject: 'Recibo de pagamento — Cardápio.AI',
-              html: `
-                <p>Olá,</p>
-                <p>Recebemos seu pagamento de <strong>${amountBrl}</strong>. Obrigado por assinar o Cardápio.AI!</p>
-                <p>Acesse seu <a href="${process.env.NEXT_PUBLIC_APP_BASE_URL}/dashboard">painel</a> para gerenciar seu cardápio.</p>
-                <p>Cardápio.AI</p>
-              `,
+              template: 'payment_receipt',
+              vars: {
+                restaurantName: restaurant.name,
+                invoiceNumber: invoice.number ?? invoice.id,
+                amountBrl,
+                plan,
+                date,
+              },
             })
           }
         }
