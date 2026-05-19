@@ -1,5 +1,5 @@
 project: mvp
-updated_at: "2026-05-19T14:20:21Z"
+updated_at: "2026-05-19T14:37:24Z"
 spec_hash: ee014f23cea463ddeff5601d1ab920963500d23603d562a076fc690428a4672c
 intent: ""
 completed:
@@ -306,8 +306,72 @@ completed:
       files_created: []
       files_modified: []
       decisions: []
+    - id: S12
+      title: Pipeline gpt-image-2 + composite SVG/sharp
+      summary: |-
+        I'll review the S12 task by examining the relevant files.Now let me check the AI worker route to verify gpt-image-2 usage and the storage path pattern.Let me verify the font files are present.All criteria verified. Here's the analysis:
+
+        **`lib/ai/openai.ts`** — `import 'server-only'` present, exports the OpenAI client. ✅
+
+        **`lib/ai/post-image-prompt.ts`** — Template matches the spec exactly, with optional ingredients interpolation. ✅
+
+        **`lib/ai/composite.ts`**:
+        - SVG with `@font-face` embedding Inter Bold/SemiBold TTF from `public/fonts/` as base64. ✅
+        - Bottom band: `fill-opacity="0.6"` (60%), `Math.round(SIZE * 0.22)` height. ✅
+        - Dish name: Inter Bold 64px white with drop-shadow filter. ✅
+        - Price: Inter SemiBold 48px white with drop-shadow. Price is pre-formatted via `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })` in the worker and passed as `priceBrl`. ✅
+        - Logo circle: 15% of width (`Math.round(SIZE * 0.15)`), 4% padding, top-right corner, white background, fallback to 2-letter abbreviation. ✅
+        - `sharp(baseImageBuffer).resize(1080, 1080).composite([...]).png().toBuffer()`. ✅
+
+        **AI worker** (`app/api/internal/ai-worker/route.ts`):
+        - Uses `gpt-image-2-2026-04-21` snapshot, `quality: 'medium'`, `size: '1024x1024'`, then sharp upscales to 1080×1080. ✅
+        - Storage path: `posts/${dish_id}/${job_id}.png` (private `posts` bucket). ✅
+
+        **`GET /api/ai-jobs/[id]`**:
+        - Returns `{ status, result_url, captions, sibling }`. ✅
+        - `result_url` is a fresh signed URL with 7-day TTL (`SIGNED_URL_TTL = 60 * 60 * 24 * 7`). ✅
+        - Sibling resolved via `parent_job_id` (checks parent first, then children). ✅
+        - Ownership verified via restaurant's `owner_user_id`. ✅
+        - Font files (TTF) are present in `public/fonts/`. ✅
+
+        No missing criteria, no wrong approaches, no obvious edge case gaps.
+      files_created: []
+      files_modified: []
+      decisions: []
+    - id: S13
+      title: Enfileiramento de jobs (descrição/post duplo)
+      summary: |-
+        I'll review the S13 task by examining the relevant files.Now let me check if the GET endpoint exists and look at related files.Let me check the git diff to see what changed in the post page and verify there are no issues.**Analysis:**
+
+        **POST /api/ai-jobs (new file):**
+        - ✅ Schema validates all 4 kinds (`description`, `post_for_dish`, `caption_only`, `post_image_only`) + `dish_id` UUID
+        - ✅ `post_for_dish` enqueues `post_image` then `caption` jobs, with `parent_job_id = postJob.id` linking them
+        - ✅ Double quota check: `assertAiQuotaAtEnqueue` called before inserting `post_image`, then again before `caption`. If second check fails, `post_image` is rolled back to `failed`
+        - ✅ `priority = restaurant.plan === 'pro' ? 10 : 0` — correct
+        - ✅ Returns `{ job_id }` (202) with no OpenAI calls inline
+        - ✅ Single-job path for `description`/`caption_only`/`post_image_only` with one quota slot each
+        - ✅ Ownership verified: dish → restaurant → `owner_user_id === user.id`
+
+        **GET /api/ai-jobs/[id]:**
+        - ✅ Returns `{ status, result_url, captions, sibling }`
+        - ✅ Fresh 7-day signed URL generated for `post_image` done jobs
+        - ✅ Sibling resolved bidirectionally: via `parent_job_id` for child jobs, via `eq('parent_job_id', job.id)` for parent jobs
+
+        **UI (post/page.tsx):**
+        - ✅ "Gerar post" button with idle state
+        - ✅ Polling every 3s with immediate first poll
+        - ✅ Copy-to-clipboard per caption with "Copiar legenda" / "Copiado!" feedback
+        - ✅ Download button as `<a href={imageUrl} download>`
+        - ✅ All 4 states rendered: "Na fila" / "Gerando…" / "Pronto" (DoneView) / "Falhou" (failed state)
+        - ✅ `captionsFailed` gracefully shows warning while still allowing image download
+        - ✅ Cleanup: `clearInterval` on unmount
+
+        **Minor observation:** `isTerminal` helper is defined but never called — harmless dead code but not a failure.
+      files_created: []
+      files_modified: []
+      decisions: []
 current_state:
     total_tasks: 30
-    completed_tasks: 11
-next_task: S12
+    completed_tasks: 13
+next_task: S14
 next_task_context: ""

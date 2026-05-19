@@ -1,7 +1,7 @@
 import 'server-only'
 import { NextResponse } from 'next/server'
 import * as Sentry from '@sentry/nextjs'
-import { revalidateTag } from 'next/cache'
+import { revalidateRestaurant } from '@/lib/cache/revalidate'
 import { APIError } from 'openai'
 
 import { createServiceClient } from '@/lib/supabase/service'
@@ -116,7 +116,7 @@ async function processDescription(job: ClaimedJob): Promise<void> {
   })
 
   if (restaurant?.slug) {
-    revalidateTag(`restaurant:${restaurant.slug}`, 'max')
+    revalidateRestaurant(restaurant.slug)
   }
 }
 
@@ -305,7 +305,7 @@ async function processPostImage(job: ClaimedJob): Promise<void> {
   })
 
   if (restaurant?.slug) {
-    revalidateTag(`restaurant:${restaurant.slug}`, 'max')
+    revalidateRestaurant(restaurant.slug)
   }
 }
 
