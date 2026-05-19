@@ -1,0 +1,29 @@
+project:
+  name: cardapia
+  description: "Cardapio.AI — SaaS de cardápio digital com IA para restaurantes brasileiros"
+
+provider:
+  default: claude-cli
+  models:
+    planner: opus
+    worker: sonnet
+    reviewer: sonnet
+
+sandbox:
+  type: local
+
+execution:
+  max_retries: 3
+  auto_commit: true
+  parallel: false
+
+context:
+  always_include:
+    - .corvex/context/*.md
+
+agent_routing:
+  frontend: .corvex/agents/frontend.md
+  backend:  .corvex/agents/backend.md
+  database: .corvex/agents/database.md
+  worker:   .corvex/agents/worker.md
+  review:   .corvex/agents/review.md
