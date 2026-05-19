@@ -1,5 +1,5 @@
 project: mvp
-updated_at: "2026-05-18T23:55:00Z"
+updated_at: "2026-05-19T03:30:00Z"
 spec_hash: ee014f23cea463ddeff5601d1ab920963500d23603d562a076fc690428a4672c
 intent: ""
 completed:
@@ -19,14 +19,8 @@ completed:
       - public/fonts/Inter-SemiBold.woff2
       - public/fonts/Inter-SemiBold.ttf
     files_modified: []
-  - id: S02
-    title: "Schema Postgres + RLS + buckets Storage"
-    summary: "Migration inicial em supabase/migrations/ com 9 tabelas (plans, restaurants, categories, dishes, ai_jobs, ai_usage, menu_views, pending_uploads, stripe_events), view public_menu, RLS habilitada, policies anon para leitura pública e service_role para owner."
-    files_created:
-      - supabase/migrations/20260518000000_initial_schema.sql
-    files_modified: []
 current_state:
-  completed_tasks: 2
+  completed_tasks: 1
   total_tasks: 30
-next_task: S03
-next_task_context: ""
+next_task: S02
+next_task_context: "S02 ran once but its untracked migration file was wiped by recovery's git clean -fd. Re-run to regenerate. The schema must NOT include a payment_provider column — Stripe is the only billing provider per spec.md and S16."

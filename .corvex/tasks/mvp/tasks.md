@@ -98,7 +98,7 @@ type: general
 
 ---
 
-## S02 — Schema Postgres + RLS + buckets Storage ✅ PASSED
+## S02 — Schema Postgres + RLS + buckets Storage ⬜ PENDING
 
 ```yaml
 type: database
