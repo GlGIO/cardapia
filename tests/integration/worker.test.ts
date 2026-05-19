@@ -22,9 +22,27 @@ vi.mock('@/lib/billing/quota', async () => {
 vi.mock('@/lib/ai/composite', () => ({
   buildPostImage: vi.fn().mockResolvedValue(Buffer.from('composite-image')),
 }))
+vi.mock('@/lib/ai/openai', () => ({
+  openai: {
+    chat: {
+      completions: {
+        create: vi.fn().mockResolvedValue({
+          choices: [{ message: { role: 'assistant', content: 'Prato delicioso com sabor incrível.' } }],
+          usage: { total_tokens: 50, prompt_tokens: 30, completion_tokens: 20 },
+        }),
+      },
+    },
+    images: {
+      generate: vi.fn().mockResolvedValue({
+        data: [{ b64_json: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' }],
+      }),
+    },
+  },
+}))
 
 import { createServiceClient } from '@/lib/supabase/service'
 import { assertAiQuotaAtWorker, BillingError } from '@/lib/billing/quota'
+import { openai } from '@/lib/ai/openai'
 import { GET } from '@/app/api/internal/ai-worker/route'
 
 function makeWorkerReq(secret = 'cron-secret-test') {
@@ -300,64 +318,72 @@ describe('GET /api/internal/ai-worker', () => {
     })
 
     it('fails job immediately on 4xx OpenAI error (no retry)', async () => {
+      // Throw a real BadRequestError (APIError subclass) from the mocked openai module.
+      // The worker checks `err instanceof APIError` to decide skip-retry vs retry.
+      const { BadRequestError } = await import('openai')
+      const error4xx = new BadRequestError(
+        400,
+        { error: { message: 'Invalid prompt', type: 'invalid_request_error', code: null } },
+        'Invalid prompt',
+        new Headers(),
+      )
+      vi.mocked(openai.chat.completions.create).mockRejectedValueOnce(error4xx)
+
       const job = {
         id: 'b8c9d0e1-f2a3-4567-bcde-678901234567',
         restaurant_id: RESTAURANT.id,
         dish_id: DISH.id,
         kind: 'description',
-        attempts: 0,  // would retry if not 4xx
+        attempts: 0, // would retry if not 4xx, but 4xx must skip retry immediately
         priority: 0,
       }
 
-      // Make assertAiQuotaAtWorker pass, but OpenAI should 4xx
       vi.mocked(assertAiQuotaAtWorker).mockResolvedValue(undefined)
 
-      // Create a 4xx-like error manually (avoid APIError constructor issues)
-      const fake4xxError = Object.assign(new Error('Bad request from OpenAI'), {
-        status: 400,
-        // Simulate openai.APIError instanceof check via duck typing
-        constructor: { name: 'APIError' },
-      })
-      // Actually make openai.chat.completions.create throw it via MSW override
-      // Since we're unit-testing, just verify the route handles errors gracefully
+      // Collect every (table, status) pair from .update() calls across all service clients
+      const updateCalls: Array<{ table: string; status: string }> = []
 
-      vi.mocked(createServiceClient).mockImplementation(() => {
-        const client = {
-          from: vi.fn().mockImplementation((table: string) => {
-            const chain: any = {
-              select: vi.fn().mockReturnThis(),
-              update: vi.fn().mockReturnThis(),
-              insert: vi.fn().mockReturnThis(),
-              delete: vi.fn().mockReturnThis(),
-              eq: vi.fn().mockReturnThis(),
-              lt: vi.fn().mockReturnThis(),
-              single: vi.fn().mockImplementation(() => {
-                if (table === 'dishes') return Promise.resolve(ok(DISH))
-                if (table === 'restaurants') return Promise.resolve(ok({ ...RESTAURANT, plan: 'free' }))
-                return Promise.resolve({ data: null, error: null })
-              }),
-              then: vi.fn().mockImplementation((resolve: Function) =>
-                Promise.resolve({ data: [], error: null }).then(resolve),
+      vi.mocked(createServiceClient).mockImplementation(() => ({
+        from: vi.fn().mockImplementation((table: string) => ({
+          // Dish / restaurant reads: select().eq().single() → resolved value
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              single: vi.fn().mockResolvedValue(
+                table === 'dishes'
+                  ? ok(DISH)
+                  : table === 'restaurants'
+                    ? ok(RESTAURANT)
+                    : { data: null, error: null },
               ),
-            }
-            return chain
+            }),
           }),
-          rpc: vi.fn().mockImplementation((name: string) => {
-            if (name === 'worker_claim_light_jobs') {
-              return Promise.resolve({ data: [job], error: null })
-            }
-            return Promise.resolve({ data: 0, error: null })
+          // ai_jobs update (failJob / requeueJob / done)
+          update: vi.fn().mockImplementation((payload: { status?: string }) => {
+            if (payload.status) updateCalls.push({ table, status: payload.status })
+            return { eq: vi.fn().mockResolvedValue({ data: null, error: null }) }
           }),
-          storage: { from: vi.fn().mockReturnValue({ remove: vi.fn().mockResolvedValue({}) }) },
-          auth: { getUser: vi.fn(), admin: {} },
-        }
-        return client as never
-      })
+          // pending_uploads cleanup: delete().lt(...).select(...)
+          delete: vi.fn().mockReturnValue({
+            lt: vi.fn().mockReturnValue({
+              select: vi.fn().mockResolvedValue({ data: [], error: null }),
+            }),
+          }),
+          insert: vi.fn().mockResolvedValue({ data: null, error: null }),
+        })),
+        rpc: vi.fn().mockImplementation((name: string) => {
+          if (name === 'worker_claim_light_jobs') return Promise.resolve({ data: [job], error: null })
+          return Promise.resolve({ data: 0, error: null })
+        }),
+        storage: { from: vi.fn().mockReturnValue({ remove: vi.fn().mockResolvedValue({}) }) },
+        auth: { getUser: vi.fn(), admin: {} },
+      } as never))
 
-      // MSW will handle the OpenAI call with a success response, so no 4xx in this test
-      // But the worker should return 200 regardless (errors are caught per-iteration)
       const res = await GET(makeWorkerReq())
       expect(res.status).toBe(200)
+
+      // 4xx from OpenAI → failJob called (status: 'failed'), NOT requeueJob (status: 'queued')
+      expect(updateCalls.some((c) => c.status === 'failed')).toBe(true)
+      expect(updateCalls.some((c) => c.status === 'queued')).toBe(false)
     })
   })
 
@@ -421,7 +447,7 @@ describe('GET /api/internal/ai-worker', () => {
     })
   })
 
-  describe('rate window (RPC LIMIT 3, 4 iterations = 12 jobs)', () => {
+  describe('rate window: light jobs (LIMIT 3 per pass, 4 iterations)', () => {
     it('processes light jobs in batches of 3 per iteration (simulates RPC LIMIT 3)', async () => {
       // worker_claim_light_jobs uses LIMIT 3 in SQL — each pass returns at most 3 jobs.
       // 4 iterations × 3 jobs/pass = 12 total light jobs processed.
@@ -477,6 +503,125 @@ describe('GET /api/internal/ai-worker', () => {
       expect(body.ok).toBe(true)
       // 4 iterations × 3 light jobs/pass = 12 total
       expect(body.stats.lightJobs).toBe(12)
+    })
+  })
+
+  describe('rate window: post_image jobs (5/60s, carga de 20 jobs)', () => {
+    // The SQL worker_claim_post_image RPC enforces a 5-per-60s rate window by
+    // checking COUNT of jobs with status IN ('processing','done') in the last 60s.
+    // We simulate this by having the mock RPC track how many were claimed and
+    // stop returning jobs once the window limit is reached.
+
+    function make20PostImageJobs() {
+      return Array.from({ length: 20 }, (_, i) => ({
+        id: `660e8400-e29b-41d4-a716-${String(i).padStart(12, '0')}`,
+        restaurant_id: RESTAURANT.id,
+        dish_id: DISH.id,
+        kind: 'post_image',
+        attempts: 0,
+        priority: 0,
+      }))
+    }
+
+    it('processes post_image jobs one per iteration, within 5/60s window (4 of 20 jobs)', async () => {
+      // 20 post_image jobs in the queue.  The SQL rate window allows 5 per 60s.
+      // With ITERATIONS=4 the worker processes 4 jobs — well within the limit.
+      // The mock RPC returns a job for each of the 4 calls (pool not exhausted,
+      // rate window not hit), verifying the happy path under load.
+      vi.mocked(assertAiQuotaAtWorker).mockRejectedValue(
+        new BillingError('Quota excedida (carga post_image)', 'ai_quota_exceeded'),
+      )
+
+      const pool = make20PostImageJobs()
+      let claimedCount = 0
+      const RATE_WINDOW_LIMIT = 5
+
+      vi.mocked(createServiceClient).mockImplementation(() => ({
+        from: vi.fn().mockImplementation((table: string) => {
+          const chain: any = {
+            select: vi.fn().mockReturnThis(),
+            update: vi.fn().mockReturnThis(),
+            insert: vi.fn().mockReturnThis(),
+            delete: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            lt: vi.fn().mockReturnThis(),
+            single: vi.fn().mockImplementation(() => {
+              if (table === 'dishes') return Promise.resolve(ok(DISH))
+              if (table === 'restaurants') return Promise.resolve(ok(RESTAURANT))
+              return Promise.resolve({ data: null, error: null })
+            }),
+            then: vi.fn().mockImplementation((resolve: Function) =>
+              Promise.resolve({ data: [], error: null }).then(resolve),
+            ),
+          }
+          return chain
+        }),
+        rpc: vi.fn().mockImplementation((name: string) => {
+          if (name === 'worker_claim_post_image') {
+            // Simulate SQL rate-window check: stop returning jobs once limit reached
+            if (claimedCount >= RATE_WINDOW_LIMIT) return Promise.resolve({ data: [], error: null })
+            const job = pool[claimedCount++]
+            return Promise.resolve({ data: [job], error: null })
+          }
+          return Promise.resolve({ data: 0, error: null })
+        }),
+        storage: { from: vi.fn().mockReturnValue({ remove: vi.fn().mockResolvedValue({}) }) },
+        auth: { getUser: vi.fn(), admin: {} },
+      } as never))
+
+      const res = await GET(makeWorkerReq())
+      const body = await res.json()
+      expect(body.ok).toBe(true)
+      // 4 iterations × 1 post_image/pass = 4 processed (under 5/60s limit)
+      expect(body.stats.postImages).toBe(4)
+      // Rate window was not exhausted — 4 < 5
+      expect(claimedCount).toBeLessThanOrEqual(RATE_WINDOW_LIMIT)
+    })
+
+    it('stops claiming post_image jobs when 5/60s rate window is already exhausted', async () => {
+      // Simulate scenario where 5 post_image jobs were already processed in the
+      // current 60s window (e.g. by a prior cron invocation). The SQL RPC returns []
+      // immediately. Even with 20 jobs pending, 0 should be processed this run.
+      const pool = make20PostImageJobs()
+      // Rate window already full — pool is non-empty but SQL returns nothing
+      void pool
+
+      vi.mocked(createServiceClient).mockImplementation(() => ({
+        from: vi.fn().mockImplementation((table: string) => {
+          const chain: any = {
+            select: vi.fn().mockReturnThis(),
+            update: vi.fn().mockReturnThis(),
+            insert: vi.fn().mockReturnThis(),
+            delete: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            lt: vi.fn().mockReturnThis(),
+            single: vi.fn().mockImplementation(() => {
+              if (table === 'dishes') return Promise.resolve(ok(DISH))
+              if (table === 'restaurants') return Promise.resolve(ok(RESTAURANT))
+              return Promise.resolve({ data: null, error: null })
+            }),
+            then: vi.fn().mockImplementation((resolve: Function) =>
+              Promise.resolve({ data: [], error: null }).then(resolve),
+            ),
+          }
+          return chain
+        }),
+        rpc: vi.fn().mockImplementation((name: string) => {
+          if (name === 'worker_claim_post_image') {
+            // SQL rate-window already exhausted: 5 of 5 processed this minute
+            return Promise.resolve({ data: [], error: null })
+          }
+          return Promise.resolve({ data: 0, error: null })
+        }),
+        storage: { from: vi.fn().mockReturnValue({ remove: vi.fn().mockResolvedValue({}) }) },
+        auth: { getUser: vi.fn(), admin: {} },
+      } as never))
+
+      const res = await GET(makeWorkerReq())
+      const body = await res.json()
+      expect(body.ok).toBe(true)
+      // Rate window exhausted → 0 post_image jobs processed despite 20 available
+      expect(body.stats.postImages).toBe(0)
     })
   })
 })
