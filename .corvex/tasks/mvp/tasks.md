@@ -258,7 +258,7 @@ type: frontend
 
 ---
 
-## S11 — Worker Vercel Cron: loop 4×15s + sweep + 2 passagens ⬜ PENDING
+## S11 — Worker Vercel Cron: loop 4×15s + sweep + 2 passagens 🔄 RUNNING
 
 ```yaml
 type: worker
