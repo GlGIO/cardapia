@@ -209,7 +209,7 @@ type: backend
 
 ---
 
-## S08 — Finalize onboarding: gera QR + qr_locked 🔄 RUNNING
+## S08 — Finalize onboarding: gera QR + qr_locked ✅ PASSED
 
 ```yaml
 type: backend
@@ -227,7 +227,7 @@ type: backend
 
 ---
 
-## S09 — Toggle modo sazonal ⬜ PENDING
+## S09 — Toggle modo sazonal 🔄 RUNNING
 
 ```yaml
 type: backend

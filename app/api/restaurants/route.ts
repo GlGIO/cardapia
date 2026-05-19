@@ -1,7 +1,10 @@
 import { z } from 'zod'
+import { revalidateTag } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { SLUG_REGEX, normalizeSlug } from '@/lib/server/slug'
+import { assertSeasonalEnabled, BillingError } from '@/lib/billing/quota'
+import { getLimits } from '@/lib/billing/plans'
 
 const createSchema = z.object({
   name: z.string().min(2, 'Nome deve ter pelo menos 2 caracteres').max(100),
@@ -12,6 +15,7 @@ const updateSchema = z.object({
   name: z.string().min(2).max(100).optional(),
   slug: z.string().regex(SLUG_REGEX, 'Slug inválido').optional(),
   logo_url: z.string().url().nullable().optional(),
+  seasonal_mode_active: z.boolean().optional(),
 })
 
 export async function POST(request: Request): Promise<Response> {
@@ -97,7 +101,7 @@ export async function PATCH(request: Request): Promise<Response> {
     const service = createServiceClient()
     const { data: restaurant, error: fetchError } = await service
       .from('restaurants')
-      .select('id, qr_locked')
+      .select('id, slug, qr_locked, plan')
       .eq('owner_user_id', user.id)
       .single()
 
@@ -122,11 +126,16 @@ export async function PATCH(request: Request): Promise<Response> {
       }
     }
 
+    if (updates.seasonal_mode_active !== undefined) {
+      const plan = await getLimits(restaurant.plan)
+      assertSeasonalEnabled(plan)
+    }
+
     const { data, error } = await service
       .from('restaurants')
       .update(updates)
       .eq('id', restaurant.id)
-      .select('id, slug, name, plan, qr_locked, logo_url')
+      .select('id, slug, name, plan, qr_locked, logo_url, seasonal_mode_active')
       .single()
 
     if (error) {
@@ -140,8 +149,13 @@ export async function PATCH(request: Request): Promise<Response> {
       return Response.json({ error: 'Erro ao atualizar restaurante.' }, { status: 500 })
     }
 
+    revalidateTag(`restaurant:${restaurant.slug}`, 'max')
+
     return Response.json(data)
   } catch (err) {
+    if (err instanceof BillingError) {
+      return Response.json({ error: err.message, code: err.code }, { status: err.status })
+    }
     console.error(JSON.stringify({ route: 'PATCH /api/restaurants', error: String(err) }))
     return Response.json({ error: 'Erro interno. Tente novamente.' }, { status: 500 })
   }
