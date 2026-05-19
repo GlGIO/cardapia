@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Database } from '../supabase/types'
+import type { Database } from '@/src/types/database'
 
 export function createAdminClient() {
   return createClient<Database>(

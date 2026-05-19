@@ -129,7 +129,7 @@ type: database
 
 ---
 
-## S03 — Integração Supabase (clients SSR + types + middleware) ⬜ PENDING
+## S03 — Integração Supabase (clients SSR + types + middleware) 🔄 RUNNING
 
 ```yaml
 type: backend
