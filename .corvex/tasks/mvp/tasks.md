@@ -258,7 +258,7 @@ type: frontend
 
 ---
 
-## S11 — Worker Vercel Cron: loop 4×15s + sweep + 2 passagens 🔄 RUNNING
+## S11 — Worker Vercel Cron: loop 4×15s + sweep + 2 passagens ✅ PASSED
 
 ```yaml
 type: worker
@@ -277,7 +277,7 @@ type: worker
 
 ---
 
-## S12 — Pipeline gpt-image-2 + composite SVG/sharp ⬜ PENDING
+## S12 — Pipeline gpt-image-2 + composite SVG/sharp 🔄 RUNNING
 
 ```yaml
 type: worker

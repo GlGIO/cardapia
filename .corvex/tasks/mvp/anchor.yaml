@@ -1,5 +1,5 @@
 project: mvp
-updated_at: "2026-05-19T13:44:33Z"
+updated_at: "2026-05-19T14:20:21Z"
 spec_hash: ee014f23cea463ddeff5601d1ab920963500d23603d562a076fc690428a4672c
 intent: ""
 completed:
@@ -211,8 +211,103 @@ completed:
       files_created: []
       files_modified: []
       decisions: []
+    - id: S09
+      title: Toggle modo sazonal
+      summary: |-
+        I'll review the S09 task implementation by examining the relevant files.Let me check the `revalidateTag` signature in this version of Next.js since AGENTS.md warns about breaking changes.## Analysis
+
+        **1. PATCH endpoint accepts `{ seasonal_mode_active: boolean }`**
+        `updateSchema` at line 18 includes `seasonal_mode_active: z.boolean().optional()`. ✓
+
+        **2. Gate via `assertSeasonalEnabled(plan)` — Free receives 402**
+        Lines 129–132 check `updates.seasonal_mode_active !== undefined`, fetch the plan via `getLimits`, and call `assertSeasonalEnabled(plan)`. `assertSeasonalEnabled` in `quota.ts:168–175` throws `BillingError` with status 402 when `!plan.seasonal_enabled`. The catch block at line 156–158 correctly returns `{ status: err.status }` (402). ✓
+
+        **3. 1 UPDATE in Postgres**
+        A single `.update(updates).eq('id', restaurant.id)` call at lines 134–139. ✓
+
+        **4. `revalidateTag(\`restaurant:${slug}\`)` after commit**
+        Line 152: `revalidateTag(\`restaurant:${restaurant.slug}\`, 'max')`. The two-argument form is correct — Next.js 16 makes the `profile` argument required (single-arg form is deprecated per `node_modules/next/dist/docs/.../version-16.md`). `'max'` is the recommended stale-while-revalidate profile. ✓
+
+        **5. Dashboard toggle with instant feedback**
+        `SeasonalToggle` uses `useOptimistic` for immediate UI state flip and `useTransition` for the async fetch. On error, it rolls back the optimistic state and shows a message (`alert`). Displays upgrade prompt when `!planSupports`. ✓
+
+        **Minor observations (non-blocking)**
+        - `restaurantId` prop is accepted but unused — the route resolves the restaurant from the auth session, so this is harmless.
+        - Error rollback calls `setOptimistic(!next)` explicitly, but `useOptimistic` already reverts automatically when the transition ends — redundant, not wrong.
+
+        All three task criteria are fully implemented correctly.
+      files_created: []
+      files_modified: []
+      decisions: []
+    - id: S10
+      title: 'Dashboard dono: pratos, categorias, sazonal, logo, QR'
+      summary: |-
+        I'll review the S10 dashboard implementation by checking the files and their contents.Now let me check the API route and the plan limit banner behavior for downgrade scenarios.Let me check the nav and layout to see if the archived page is linked, and verify the plan banner for the downgrade scenario.## Analysis
+
+        All required files exist and are properly implemented. Let me verify each criterion:
+
+        **`app/dashboard/page.tsx`** — Lists active dishes with enhanced photo, description status display, and 4 action buttons (Editar, Descrição/regenerate, Post, Arquivar). ✅
+
+        **`app/dashboard/dishes/[id]/page.tsx`** — Edit form with name, ingredients, price, category dropdown, and seasonal override fields (price, name, description). ✅
+
+        **`app/dashboard/categories/page.tsx`** — Full CRUD with up/down position reordering (drag-and-drop was optional per spec). ✅
+
+        **`app/dashboard/settings/page.tsx`** — Restaurant name edit, logo upload with `capture="environment"`, seasonal toggle with plan-gate, QR download link. ✅
+
+        **`app/dashboard/archived/page.tsx`** — Lists archived dishes with a "Restaurar" (unarchive) action. ✅
+
+        **Plan limit banner** — `atLimit = dishCount >= dishLimit` means the banner persists even when count exceeds the limit (after downgrade). The "+ Novo prato" button is hidden and the upgrade prompt is shown. ✅
+
+        **3s polling** — `dish-list.tsx:39` sets `setInterval(..., 3000)` per pending dish, clearing when job completes. Polling targets `GET /api/dishes/[id]` which returns `{ dish, description_job }`. ✅
+
+        **Mobile-first `capture="environment"`** — Present in `add-dish-form.tsx:135` and `settings-form.tsx:205`. ✅
+
+        **Minor observation**: `revalidateTag` at `route.ts:189` is called with two arguments (`'max'` as second), but `next/cache`'s `revalidateTag` only accepts one. The second arg is silently ignored — not a breaking issue.
+
+        All described features are implemented correctly, files exist on disk, and the implementation covers both happy paths and edge cases (quota limit, seasonal plan-gate, failed jobs, empty states, confirm prompts before destructive actions).
+      files_created: []
+      files_modified: []
+      decisions: []
+    - id: S11
+      title: 'Worker Vercel Cron: loop 4×15s + sweep + 2 passagens'
+      summary: |-
+        I'll review the implementation by reading the relevant files.Now let me check the git diff to understand what's new in this sprint.## Analysis
+
+        **`route.ts` structural requirements:**
+        - `export const runtime = 'nodejs'` ✅ (line 13)
+        - `export const maxDuration = 300` ✅ (line 14)
+
+        **Authentication:**
+        - `Authorization: Bearer ${CRON_SECRET}` or `x-vercel-cron` header; 401 otherwise ✅ (lines 401–407)
+
+        **Loop — 4 iterations × 15s sleep:**
+        - `ITERATIONS = 4`, `SLEEP_MS = 15_000`, sleep at `i > 0` ✅
+
+        **Each iteration:**
+        - **Sweep stale** — delegated to `worker_sweep_stale()` RPC. SQL correctly splits into two UPDATEs: `attempts+1 >= 3 → failed`, `attempts+1 < 3 → queued`, both with `error='timeout'` ✅
+        - **Cleanup pending_uploads** — deletes expired rows, removes orphan storage objects via service_role client ✅
+        - **Pass 1 — post_image** — `worker_claim_post_image()` RPC: rate-limit check (count < 5 in last 60s with status processing/done), `FOR UPDATE SKIP LOCKED`, `processing_timeout_at = now() + interval '120 seconds'`, processing outside the transaction ✅
+        - **Pass 2 — light jobs** — `worker_claim_light_jobs()` RPC: CTE with `FOR UPDATE SKIP LOCKED`, `LIMIT 3`, `kind IN ('description','caption')`, sequential processing in TS ✅
+
+        **Per-job processing:**
+        - `assertAiQuotaAtWorker` called before OpenAI ✅
+        - GPT4_MINI (`gpt-4.1-mini`) for description/caption, `gpt-image-2-2026-04-21` for post_image ✅
+        - On success: result persisted + `ai_usage` INSERT ✅
+        - On failure: `BillingError` short-circuits (quota already handled); 4xx OpenAI → immediate fail; otherwise retry up to `MAX_ATTEMPTS=3`, then fail ✅
+        - `revalidateTag` called for description (when restaurant.slug present) and post_image ✅
+
+        **Sentry:**
+        - Each of the 4 steps per iteration is wrapped in its own try/catch with `Sentry.captureException`; errors are logged but don't kill the loop ✅
+
+        **SQL migration** (`20260519000003_s11_worker_helpers.sql`):
+        - All three helper functions present and correct ✅
+
+        No issues found. The implementation fully satisfies the task description.
+      files_created: []
+      files_modified: []
+      decisions: []
 current_state:
     total_tasks: 30
-    completed_tasks: 8
-next_task: S09
+    completed_tasks: 11
+next_task: S12
 next_task_context: ""

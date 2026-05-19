@@ -5,7 +5,9 @@ import { revalidateTag } from 'next/cache'
 import { APIError } from 'openai'
 
 import { createServiceClient } from '@/lib/supabase/service'
-import { openai } from '@/lib/server/openai'
+import { openai } from '@/lib/ai/openai'
+import { buildPostImagePrompt } from '@/lib/ai/post-image-prompt'
+import { buildPostImage } from '@/lib/ai/composite'
 import { getLimits } from '@/lib/billing/plans'
 import { assertAiQuotaAtWorker, BillingError } from '@/lib/billing/quota'
 import { log } from '@/lib/log'
@@ -202,21 +204,14 @@ async function processPostImage(job: ClaimedJob): Promise<void> {
 
   const { data: restaurant } = await supabase
     .from('restaurants')
-    .select('name, slug, plan')
+    .select('name, slug, plan, logo_url')
     .eq('id', dish.restaurant_id)
     .single()
 
   const plan = await getLimits(restaurant?.plan ?? 'free')
   await assertAiQuotaAtWorker(dish.restaurant_id, plan, job.id)
 
-  const ingredientsPart = dish.ingredients ? `, ${dish.ingredients}` : ''
-  // Template defined here; refactored into lib/ai/post-image-prompt.ts in S12
-  const imagePrompt =
-    `Professional food photography of ${dish.name}${ingredientsPart}, ` +
-    `soft natural lighting, shallow depth of field, top-down or 45° angle, ` +
-    `on a neutral textured surface (light wood or matte ceramic), warm color palette, ` +
-    `no text, no logos, no people, 1:1 square composition with the dish centered, ` +
-    `generous negative space at the bottom third for text overlay`
+  const imagePrompt = buildPostImagePrompt(dish.name, dish.ingredients)
 
   const imageResponse = await openai.images.generate({
     model: GPT_IMAGE_SNAPSHOT,
@@ -230,7 +225,31 @@ async function processPostImage(job: ClaimedJob): Promise<void> {
   const b64 = imageResponse.data?.[0]?.b64_json
   if (!b64) throw new Error('gpt-image-2 não retornou dados de imagem')
 
-  const imageBuffer = Buffer.from(b64, 'base64')
+  const baseBuffer = Buffer.from(b64, 'base64')
+
+  // Fetch logo if available (menu-public is a public bucket)
+  let logoBuffer: Buffer | null = null
+  if (restaurant?.logo_url) {
+    try {
+      const logoRes = await fetch(restaurant.logo_url)
+      if (logoRes.ok) logoBuffer = Buffer.from(await logoRes.arrayBuffer())
+    } catch {
+      // Non-fatal — fallback to restaurant name abbreviation
+    }
+  }
+
+  const priceBrl = new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(dish.price_cents / 100)
+
+  const imageBuffer = await buildPostImage(baseBuffer, {
+    dishName: dish.name,
+    priceBrl,
+    logoBuffer,
+    restaurantName: restaurant?.name ?? '',
+  })
+
   const storagePath = `${job.dish_id}/${job.id}.png`
 
   const { error: uploadErr } = await supabase.storage
