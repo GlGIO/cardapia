@@ -298,7 +298,7 @@ type: worker
 
 ---
 
-## S13 — Enfileiramento de jobs (descrição/post duplo) ⬜ PENDING
+## S13 — Enfileiramento de jobs (descrição/post duplo) ✅ DONE
 
 ```yaml
 type: backend
