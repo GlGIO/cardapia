@@ -87,13 +87,13 @@ export default async function DashboardPage() {
       {atLimit && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4">
           <p className="text-sm font-semibold text-amber-800">
-            Limite de {dishLimit} pratos atingido no plano {restaurant.plan}.
+            Plano excedido: {dishCount}/{dishLimit} pratos
           </p>
           <p className="text-sm text-amber-700 mt-0.5">
             Faça upgrade para adicionar mais pratos ao cardápio.
           </p>
           <Link
-            href="/dashboard/settings"
+            href="/dashboard/billing"
             className="mt-2 inline-block text-sm font-semibold text-orange-600 underline"
           >
             Ver planos

@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { enhanceDishPhoto } from '@/lib/server/sharp'
 import { log } from '@/lib/log'
+import { assertDishLimit, BillingError } from '@/lib/billing/quota'
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024 // 10 MB
 const MAX_DIMENSION_PX = 6000
@@ -50,6 +51,8 @@ export async function POST(req: NextRequest) {
     if (rErr || !restaurant) {
       return NextResponse.json({ error: 'Restaurante não encontrado' }, { status: 404 })
     }
+
+    await assertDishLimit(restaurant.id)
 
     const service = createServiceClient()
 
@@ -191,7 +194,10 @@ export async function POST(req: NextRequest) {
 
     revalidateTag(`restaurant:${restaurant.slug}`, 'max')
     return NextResponse.json(dish, { status: 201 })
-  } catch {
+  } catch (err) {
+    if (err instanceof BillingError) {
+      return NextResponse.json({ error: err.message }, { status: err.status })
+    }
     log.error('unexpected error', { route: 'POST /api/dishes' })
     return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 })
   }

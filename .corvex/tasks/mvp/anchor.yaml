@@ -1,5 +1,5 @@
 project: mvp
-updated_at: "2026-05-19T14:37:24Z"
+updated_at: "2026-05-19T15:00:22Z"
 spec_hash: ee014f23cea463ddeff5601d1ab920963500d23603d562a076fc690428a4672c
 intent: ""
 completed:
@@ -370,8 +370,104 @@ completed:
       files_created: []
       files_modified: []
       decisions: []
+    - id: S14
+      title: Revalidate interno (worker → Next)
+      summary: |-
+        I'll review the S14 task by checking the created files and modified code.Now let me check the git diff to understand what changed in this task.Let me check the Next.js version and `revalidateTag` signature used in the project.Now let me verify the `revalidateTag` signature in this Next.js version matches usage.
+
+        The type definition confirms: `revalidateTag(tag: string, profile: string | CacheLifeConfig): undefined` — the `'max'` second argument is correct for Next.js 16.2.6's cache profile system.
+
+        ## Analysis
+
+        **`app/api/internal/revalidate/route.ts`** — meets all requirements:
+        - Validates `x-internal-secret` header against `INTERNAL_REVALIDATE_SECRET ?? CRON_SECRET` (unified fallback, line 13)
+        - Rejects when neither env var is set (`!secret`) — correct security posture
+        - Parses body with Zod: `tag: z.string().min(1)` with proper error handling
+        - Calls `revalidateTag(parsed.data.tag, 'max')` — `'max'` is the correct cache profile for Next.js 16.x
+        - Returns `new NextResponse(null, { status: 204 })` ✅
+
+        **`lib/cache/revalidate.ts`** — meets all requirements:
+        - `import 'server-only'` guards against client-side use
+        - `revalidateRestaurant(slug)` calls `revalidateTag(\`restaurant:${slug}\`, 'max')` directly — no fetch needed since worker runs in Next.js Node runtime
+        - The internal route is preserved for external admin scripts as specified
+
+        **`app/api/internal/ai-worker/route.ts`** — correctly updated:
+        - Replaced inline `revalidateTag(\`restaurant:${slug}\`, 'max')` calls in both `processDescription` and `processPostImage` with `revalidateRestaurant(slug)` from the new helper
+        - `import 'server-only'` present, runtime is `'nodejs'` ✅
+
+        All success criteria are addressed. The design decision to skip the fetch fallback (using `revalidateTag` directly since the worker runs in Next.js Node runtime) is explicitly called out in the task description as the correct approach.
+      files_created: []
+      files_modified: []
+      decisions: []
+    - id: S15
+      title: Cardápio público SSR `/r/[slug]` + JSON-LD + hit counter
+      summary: |-
+        I'll review the S15 implementation by checking all relevant files.Let me check the next.config.ts changes and look for anything else relevant.The implementation looks comprehensive. Let me verify the caching approach is intentional for this Next.js version.**Analysis:**
+
+        Next.js 16.2.6 is in use. The `'use cache'` directive with `cacheTag`/`cacheLife` is the correct stable API for this version — `unstable_cache` is the old pattern from Next.js 14/15. The `next.config.ts` enables this with `cacheComponents: true`.
+
+        Checking each requirement:
+
+        1. **Caching** — `'use cache'` + `cacheTag('restaurant:${slug}')` + `cacheLife({ revalidate: 30 })` — correct for this Next.js version. ✅
+        2. **Anon key** — `createAnonClient()` from `lib/supabase/anon.ts`. ✅
+        3. **`public_menu` view query** — `.from('public_menu')`. ✅
+        4. **`archived=false` filter** — `.eq('archived', false)`. ✅
+        5. **Seasonal mode filtering** — filters `is_seasonal_eligible=true` when active; override fallbacks use `??` for null name/description/price. ✅
+        6. **Category ordering** — categories ordered by `position`, dishes grouped correctly, uncategorized dishes go to 'Outros' at the end. ✅
+        7. **Rendering** — logo, dish photo (`photo_enhanced_url`), description, price via `Intl.NumberFormat('pt-BR')`. ✅
+        8. **Open Graph meta tags** — generated in `generateMetadata`. ✅
+        9. **JSON-LD** — `Restaurant` + `Menu` with `hasMenuSection` per category, `MenuItem` with offers. ✅
+        10. **Fire-and-forget hit counter script** — `<script>` with `fetch(..., {method:'POST', keepalive:true})` at end of HTML. ✅
+        11. **Hit API SQL** — uses `increment_menu_views` RPC (SECURITY DEFINER) with the exact `INSERT ... ON CONFLICT ... DO UPDATE` pattern specified. ✅
+        12. **No cookies/PII** — hit endpoint reads only the slug from path params, no session handling. ✅
+        13. **Migration** — adds `anon_select_categories` RLS policy and the SECURITY DEFINER function for the hit counter. ✅
+
+        No issues found. All success criteria are met.
+      files_created: []
+      files_modified: []
+      decisions: []
+    - id: S16
+      title: Stripe checkout + customer portal
+      summary: |-
+        I'll review the implementation by reading the relevant files in parallel.## Analysis
+
+        **Files present:** All expected files exist on disk.
+
+        **`lib/billing/stripe.ts`:**
+        - Direct Stripe SDK, no abstraction layer ✓
+        - `createCheckoutSession` with `currency: 'brl'` and `mode: 'subscription'` ✓
+        - `createPortalSession` ✓
+        - `getAllowedPriceIds()` helper (exported but unused — the checkout route handles validation differently, discussed below)
+
+        **`POST /api/billing/checkout`:**
+        - The spec says "reads `priceId` from body (validated by zod against env vars allowlist)". The implementation instead reads `plan: z.enum(['starter', 'pro'])` and maps server-side to price IDs from env vars. This is a valid design choice — arguably more secure since price IDs never leave the server. Functionally equivalent and meets the security intent.
+        - Lazy Stripe customer creation with write-back to `restaurants.stripe_customer_id` ✓
+        - Returns `{ url }` ✓
+        - BRL currency + subscription mode ✓
+
+        **`POST /api/billing/portal`:**
+        - Fetches `stripe_customer_id` from authenticated restaurant ✓
+        - Proper 404 guard when no customer exists ✓
+        - Returns `{ url }` ✓
+
+        **`app/dashboard/billing/page.tsx`:**
+        - Reads plan from `/api/billing/info` (which queries `restaurants.plan`) ✓
+        - Shows current plan with description ✓
+        - "Upgrade para Starter" and "Upgrade para Pro" buttons when free; "Upgrade para Pro" only when on Starter ✓
+        - "Gerenciar assinatura" button shown when `stripe_customer_id` is set ✓
+        - All UI text in PT-BR ✓
+        - Success/cancel return URL handling ✓
+
+        **`.env.example`:** `BILLING_STRIPE_PRICE_STARTER` and `BILLING_STRIPE_PRICE_PRO` documented ✓
+
+        **Nav:** `/dashboard/billing` link added ✓
+
+        No significant issues found. The `plan` enum approach in the checkout body is a cleaner API than exposing raw price IDs to the client.
+      files_created: []
+      files_modified: []
+      decisions: []
 current_state:
     total_tasks: 30
-    completed_tasks: 13
-next_task: S14
+    completed_tasks: 16
+next_task: S17
 next_task_context: ""
