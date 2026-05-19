@@ -1,5 +1,5 @@
 project: mvp
-updated_at: "2026-05-19T15:07:52Z"
+updated_at: "2026-05-19T15:10:50Z"
 spec_hash: ee014f23cea463ddeff5601d1ab920963500d23603d562a076fc690428a4672c
 intent: ""
 completed:
@@ -499,8 +499,39 @@ completed:
       files_created: []
       files_modified: []
       decisions: []
+    - id: S18
+      title: Emails Resend (boas-vindas, recibo, downgrade)
+      summary: |-
+        I'll review the S18 implementation by checking the relevant files.The implementation covers all required deliverables. Here's my analysis:
+
+        **`lib/email/resend.ts`**
+        - Resend client instantiated lazily via `getClient()`, `server-only` import present — correct.
+        - `sendEmail<T extends keyof TemplateMap>({to, template, vars})` is properly typed and exported.
+        - All three templates implemented with correct Portuguese copy and HTML.
+
+        **`welcome` template** (`finalize-onboarding/route.ts:98`)
+        - Sent only on first QR generation — gated by the `qr_locked && qr_png_url` early-return at line 30-32.
+        - Passes `restaurantName`, `menuUrl`, `qrUrl` — matches `WelcomeVars`.
+        - Fire-and-forget (`void`), doesn't block the response.
+
+        **`payment_receipt` template** (`webhook/route.ts:218`)
+        - Triggered on `invoice.paid` with `amount_paid > 0` guard — correct.
+        - Includes invoice number (`invoice.number ?? invoice.id`), amount formatted as BRL, plan, and date in `America/Sao_Paulo` timezone.
+        - Price ID resolved from `invoice.lines.data[0].pricing.price_details.price` (2026 API path); falls back to `'starter'` if unresolvable — minor but acceptable fallback that won't block sending.
+
+        **`downgrade_notice` template** (`webhook/route.ts:111`)
+        - Triggered on `customer.subscription.deleted` and also when `status` is `canceled`/`unpaid`.
+        - Explains plan change, lists what changed, links to `/dashboard/billing`.
+
+        **`docs/operations.md`**
+        - DNS records (DKIM/SPF/MX), `RESEND_API_KEY` env var guidance, development testing instructions, and a template reference table are all present.
+
+        No missing pieces. All success criteria are met.
+      files_created: []
+      files_modified: []
+      decisions: []
 current_state:
     total_tasks: 30
-    completed_tasks: 17
-next_task: S18
+    completed_tasks: 18
+next_task: S19
 next_task_context: ""
