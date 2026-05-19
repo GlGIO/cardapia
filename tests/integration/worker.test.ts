@@ -421,13 +421,12 @@ describe('GET /api/internal/ai-worker', () => {
     })
   })
 
-  describe('rate window (20-job simulation)', () => {
+  describe('rate window (RPC LIMIT 3, 4 iterations = 12 jobs)', () => {
     it('processes light jobs in batches of 3 per iteration (simulates RPC LIMIT 3)', async () => {
       // worker_claim_light_jobs uses LIMIT 3 in SQL — each pass returns at most 3 jobs.
-      // With 4 iterations and 3 jobs/pass, total light jobs processed = 12.
-      // We make assertAiQuotaAtWorker throw BillingError so each job short-circuits cleanly:
-      // runJob catches BillingError and returns without rethrowing.
-      // processPassTwo still returns jobList.length regardless of individual job outcomes.
+      // 4 iterations × 3 jobs/pass = 12 total light jobs processed.
+      // assertAiQuotaAtWorker throws BillingError so each job short-circuits cleanly
+      // without touching OpenAI. processPassTwo still counts jobList.length per pass.
       vi.mocked(assertAiQuotaAtWorker).mockRejectedValue(
         new BillingError('Quota excedida (teste de carga)', 'ai_quota_exceeded'),
       )

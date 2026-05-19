@@ -23,6 +23,11 @@ vi.mock('@/lib/billing/plans', () => ({
 vi.mock('@/lib/server/sharp', () => ({
   enhanceDishPhoto: vi.fn().mockResolvedValue(Buffer.from('enhanced-image')),
 }))
+vi.mock('sharp', () => ({
+  default: vi.fn().mockReturnValue({
+    metadata: vi.fn().mockResolvedValue({ format: 'jpeg', width: 800, height: 600 }),
+  }),
+}))
 
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -213,13 +218,6 @@ describe('POST /api/dishes', () => {
     vi.mocked(createClient).mockResolvedValue(authClient as never)
     vi.mocked(assertDishLimit).mockResolvedValue(undefined)
 
-    // Mock sharp to return valid metadata for JPEG
-    vi.doMock('sharp', () => ({
-      default: vi.fn().mockReturnValue({
-        metadata: vi.fn().mockResolvedValue({ format: 'jpeg', width: 800, height: 600 }),
-      }),
-    }))
-
     const newDish = {
       id: DISH_ID,
       restaurant_id: RESTAURANT.id,
@@ -273,7 +271,6 @@ describe('POST /api/dishes', () => {
     const res = await dishPost(
       makeDishReq({ dish_id: DISH_ID, name: 'Pizza Margherita', price_cents: 3900 }),
     )
-    // sharp may have issues in test env without real image, accept 201 or 422/500
-    expect([201, 422, 500]).toContain(res.status)
+    expect(res.status).toBe(201)
   })
 })
