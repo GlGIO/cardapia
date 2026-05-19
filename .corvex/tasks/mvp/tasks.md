@@ -209,7 +209,7 @@ type: backend
 
 ---
 
-## S08 — Finalize onboarding: gera QR + qr_locked ⬜ PENDING
+## S08 — Finalize onboarding: gera QR + qr_locked 🔄 RUNNING
 
 ```yaml
 type: backend

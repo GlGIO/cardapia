@@ -20,7 +20,7 @@ function normalizeSlug(input: string): string {
 
 type SlugStatus = 'idle' | 'checking' | 'available' | 'taken' | 'invalid'
 
-type Step = 1 | 2 | 3 | 4
+type Step = 1 | 2 | 3
 
 interface State {
   step: Step
@@ -29,7 +29,6 @@ interface State {
   restaurantId: string | null
   restaurantSlug: string | null
   logoUrl: string | null
-  dishId: string | null
 }
 
 function StepIndicator({ current, total }: { current: number; total: number }) {
@@ -462,49 +461,6 @@ function StepFirstDish({
   )
 }
 
-// ---- Step 4: Finalizar ----
-function StepFinalize({ slug, onFinish }: { slug: string; onFinish: () => void }) {
-  return (
-    <div className="space-y-6 text-center">
-      <div className="flex justify-center">
-        <div className="w-20 h-20 rounded-full bg-orange-100 flex items-center justify-center">
-          <svg className="w-10 h-10 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-        </div>
-      </div>
-
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Tudo pronto!</h1>
-        <p className="text-gray-500 mt-2 text-sm">
-          Seu restaurante foi configurado. Agora vá ao dashboard para adicionar mais pratos, gerar o
-          QR code e criar artes para o Instagram.
-        </p>
-      </div>
-
-      <div className="bg-orange-50 border border-orange-200 rounded-lg p-4 text-left">
-        <p className="text-xs text-gray-500 mb-1">Endereço do seu cardápio</p>
-        <p className="font-mono text-sm text-orange-700 break-all">
-          cardapio.ai/r/{slug}
-        </p>
-      </div>
-
-      <button
-        type="button"
-        onClick={onFinish}
-        className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-lg py-3 transition-colors"
-      >
-        Ir para o dashboard
-      </button>
-    </div>
-  )
-}
-
 // ---- Main Page ----
 export default function OnboardingPage() {
   const router = useRouter()
@@ -515,7 +471,6 @@ export default function OnboardingPage() {
     restaurantId: null,
     restaurantSlug: null,
     logoUrl: null,
-    dishId: null,
   })
   const [createError, setCreateError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -558,7 +513,7 @@ export default function OnboardingPage() {
 
   return (
     <div>
-      <StepIndicator current={state.step} total={4} />
+      <StepIndicator current={state.step} total={3} />
 
       {state.step === 1 && (
         <>
@@ -585,16 +540,9 @@ export default function OnboardingPage() {
       {state.step === 3 && state.restaurantId && (
         <StepFirstDish
           restaurantId={state.restaurantId}
-          onNext={(dishId) => {
-            setState((s) => ({ ...s, dishId, step: 4 }))
+          onNext={() => {
+            router.push('/onboarding/finalize')
           }}
-        />
-      )}
-
-      {state.step === 4 && state.restaurantSlug && (
-        <StepFinalize
-          slug={state.restaurantSlug}
-          onFinish={() => router.push('/dashboard')}
         />
       )}
     </div>
