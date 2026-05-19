@@ -144,7 +144,7 @@ type: backend
 
 ---
 
-## S04 — Auth (login/signup/magic link) + Resend SMTP ⬜ PENDING
+## S04 — Auth (login/signup/magic link) + Resend SMTP 🔄 RUNNING
 
 ```yaml
 type: frontend

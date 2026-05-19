@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seu link de acesso — Cardapio.AI</title>
+  <style>
+    body { margin: 0; padding: 0; background-color: #f9fafb; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    .wrapper { max-width: 560px; margin: 40px auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e5e7eb; }
+    .header { background: #f97316; padding: 32px 40px; text-align: center; }
+    .header h1 { margin: 0; color: #ffffff; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+    .body { padding: 40px; }
+    .body p { margin: 0 0 16px; color: #374151; font-size: 15px; line-height: 1.6; }
+    .btn { display: inline-block; background: #f97316; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 15px; padding: 14px 32px; border-radius: 10px; margin: 8px 0 24px; }
+    .footer { padding: 24px 40px; border-top: 1px solid #e5e7eb; text-align: center; }
+    .footer p { margin: 0; color: #9ca3af; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>Cardapio.AI</h1>
+    </div>
+    <div class="body">
+      <p>Olá!</p>
+      <p>Recebemos uma solicitação de acesso à sua conta. Clique no botão abaixo para entrar — o link é válido por 1 hora.</p>
+      <p style="text-align:center">
+        <a class="btn" href="{{ .ConfirmationURL }}">Entrar no Cardapio.AI</a>
+      </p>
+      <p style="color:#6b7280;font-size:13px">
+        Se você não solicitou este link, pode ignorar este email com segurança. Nenhuma alteração foi feita na sua conta.
+      </p>
+      <p style="color:#6b7280;font-size:13px">
+        Se o botão não funcionar, copie e cole este endereço no navegador:<br/>
+        <span style="word-break:break-all">{{ .ConfirmationURL }}</span>
+      </p>
+    </div>
+    <div class="footer">
+      <p>© Cardapio.AI · cardapio.ai</p>
+    </div>
+  </div>
+</body>
+</html>
