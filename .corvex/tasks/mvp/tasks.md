@@ -82,7 +82,7 @@ dag:
         - S29
 ---
 
-## S01 — Bootstrap do projeto Next.js 14 + Tailwind + TS ✅ DONE
+## S01 — Bootstrap do projeto Next.js 14 + Tailwind + TS ✅ PASSED
 
 ```yaml
 type: general
@@ -98,7 +98,7 @@ type: general
 
 ---
 
-## S02 — Schema Postgres + RLS + buckets Storage ✅ DONE
+## S02 — Schema Postgres + RLS + buckets Storage ✅ PASSED
 
 ```yaml
 type: database
