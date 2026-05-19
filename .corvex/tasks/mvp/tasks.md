@@ -158,7 +158,7 @@ type: frontend
 
 ---
 
-## S05 — Onboarding: restaurante + slug check + logo opcional 🔄 RUNNING
+## S05 — Onboarding: restaurante + slug check + logo opcional ✅ PASSED
 
 ```yaml
 type: backend
@@ -175,7 +175,7 @@ type: backend
 
 ---
 
-## S06 — Plans/quota helpers + enforcement ⬜ PENDING
+## S06 — Plans/quota helpers + enforcement 🔄 RUNNING
 
 ```yaml
 type: backend

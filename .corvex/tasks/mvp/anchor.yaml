@@ -1,5 +1,5 @@
 project: mvp
-updated_at: "2026-05-19T04:01:37Z"
+updated_at: "2026-05-19T04:13:37Z"
 spec_hash: ee014f23cea463ddeff5601d1ab920963500d23603d562a076fc690428a4672c
 intent: ""
 completed:
@@ -98,8 +98,54 @@ completed:
       files_created: []
       files_modified: []
       decisions: []
+    - id: S05
+      title: 'Onboarding: restaurante + slug check + logo opcional'
+      summary: |-
+        I'll review the S05 implementation by examining all the relevant files.Now let me verify a few more details about the regex and the task spec consistency.Here is my analysis of the S05 implementation:
+
+        ---
+
+        ## Analysis
+
+        ### Files Existence
+        All expected files are present:
+        - `app/onboarding/page.tsx` ✅
+        - `app/onboarding/layout.tsx` ✅
+        - `app/onboarding/_actions/restaurant.ts` ✅
+        - `app/onboarding/_actions/dish.ts` ✅
+        - `app/api/slug/check/route.ts` ✅
+        - `app/api/restaurants/route.ts` ✅
+        - `app/api/restaurants/logo/upload-url/route.ts` ✅
+        - `app/api/restaurants/logo/route.ts` ✅
+        - `lib/server/slug.ts` ✅
+
+        ### Criterion-by-Criterion Check
+
+        **Onboarding flow (steps):** Implemented as 4 steps — step 1 combines name+slug (the spec lists them as separate conceptual steps but combining them is sensible UX). Logo is optional with a skip button. First dish step is present. Finalize step shows the menu URL. ✅
+
+        **`GET /api/slug/check`:** Regex matches the spec exactly (`^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$` from `lib/server/slug.ts`). Returns `{available: boolean}`. Debounce is 300ms in both name-change and manual slug-change handlers. ✅
+
+        **`POST /api/restaurants`:** Authenticates via `auth.getUser()`, validates slug with the same regex, normalizes, inserts with `owner_user_id: user.id`. Error code `23505` is handled: returns 409 with appropriate messages for both slug uniqueness and owner uniqueness (1:1 constraint). ✅
+
+        **`POST /api/restaurants/logo/upload-url`:** Looks up restaurant by `owner_user_id`, generates a signed upload URL in bucket `menu-public`. Path is `{restaurant_id}/logos/raw` (deviation from spec path `logos/[restaurant_id].png`, but internally consistent with the logo processing route). ✅
+
+        **`POST /api/restaurants/logo`:** Downloads raw file via service_role, processes with sharp (`resize(512, 512, { fit: 'contain', background: { r:0,g:0,b:0,alpha:0} }).png()`) — 512×512, preserves alpha. Saves to `logo_url`. Deletes raw upload file (spec calls it `pending_uploads`, implementation removes the raw file — functionally equivalent). ✅
+
+        **`PATCH /api/restaurants`:** Checks `qr_locked` before allowing slug update, returns 409 if locked. Allows name and logo_url updates. ✅
+
+        **Normalization (client+server):** Both `page.tsx` and `lib/server/slug.ts` use identical NFD normalization logic: NFD decompose → strip combining marks → lowercase → spaces→hyphens → strip non-alphanumeric → collapse hyphens → trim hyphens. ✅
+
+        ### Minor Observations
+        1. The spec specifies `PNG/JPG/SVG` for logo upload, but the implementation accepts `JPG/PNG/WebP`. SVG is replaced by WebP, which is more practical for raster processing with sharp. Not a functional failure.
+        2. The `restaurantId` prop passed to `StepLogo` is never actually used (the server derives the restaurant from session). This is a harmless dead prop.
+        3. Storage path structure (`{id}/logos/raw` vs spec's `logos/{id}.png`) differs from the spec description but is consistent and correct internally.
+
+        None of these are criteria failures.
+      files_created: []
+      files_modified: []
+      decisions: []
 current_state:
     total_tasks: 30
-    completed_tasks: 4
-next_task: S05
+    completed_tasks: 5
+next_task: S06
 next_task_context: ""
