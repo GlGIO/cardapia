@@ -9,6 +9,56 @@ import { getPlan } from '@/lib/billing/plans'
 import { log } from '@/lib/log'
 import type { Database } from '@/src/types/database'
 
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params
+    const supabase = await createClient()
+    const {
+      data: { user },
+      error: authErr,
+    } = await supabase.auth.getUser()
+    if (authErr || !user) {
+      return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+    }
+
+    const { data: restaurant } = await supabase
+      .from('restaurants')
+      .select('id')
+      .eq('owner_user_id', user.id)
+      .single()
+
+    if (!restaurant) {
+      return NextResponse.json({ error: 'Restaurante não encontrado' }, { status: 404 })
+    }
+
+    const { data: dish, error: dishErr } = await supabase
+      .from('dishes')
+      .select('id, name, description, price_cents, photo_enhanced_url, is_seasonal_eligible, archived, category_id, ingredients, seasonal_price_cents, seasonal_name_override, seasonal_description_override, position')
+      .eq('id', id)
+      .eq('restaurant_id', restaurant.id)
+      .single()
+
+    if (dishErr || !dish) {
+      return NextResponse.json({ error: 'Prato não encontrado' }, { status: 404 })
+    }
+
+    const service = createServiceClient()
+    const { data: job } = await service
+      .from('ai_jobs')
+      .select('id, status, result_text')
+      .eq('dish_id', id)
+      .eq('kind', 'description')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    return NextResponse.json({ dish, description_job: job ?? null })
+  } catch {
+    log.error('unexpected error', { route: 'GET /api/dishes/[id]' })
+    return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 })
+  }
+}
+
 type DishUpdate = Database['public']['Tables']['dishes']['Update']
 
 const patchSchema = z.object({

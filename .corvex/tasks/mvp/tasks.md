@@ -240,7 +240,7 @@ type: backend
 
 ---
 
-## S10 — Dashboard dono: pratos, categorias, sazonal, logo, QR ⬜ PENDING
+## S10 — Dashboard dono: pratos, categorias, sazonal, logo, QR 🔄 RUNNING
 
 ```yaml
 type: frontend
