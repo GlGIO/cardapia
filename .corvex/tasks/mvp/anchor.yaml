@@ -1,5 +1,5 @@
 project: mvp
-updated_at: "2026-05-19T15:10:50Z"
+updated_at: "2026-05-19T15:25:05Z"
 spec_hash: ee014f23cea463ddeff5601d1ab920963500d23603d562a076fc690428a4672c
 intent: ""
 completed:
@@ -530,8 +530,74 @@ completed:
       files_created: []
       files_modified: []
       decisions: []
+    - id: S19
+      title: Sentry client+server
+      summary: |-
+        I'll review the Sentry integration by examining the relevant files.All four files exist on disk (`sentry.client.config.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts`, `instrumentation.ts`). Let me verify the implementation against each requirement.
+
+        **`@sentry/nextjs` installed:** `"@sentry/nextjs": "^10.53.1"` in `package.json`. ✅
+
+        **Config files:**
+        - `sentry.client.config.ts` — initializes Sentry with `NEXT_PUBLIC_SENTRY_DSN`, session replay integration, proper sample rates. ✅
+        - `sentry.server.config.ts` — initializes with `SENTRY_DSN`, correct for Node.js server-side. ✅
+        - `sentry.edge.config.ts` — initializes with `SENTRY_DSN`, correct for Edge runtime. ✅
+        - `instrumentation.ts` — correctly routes to server vs edge config based on `NEXT_RUNTIME`. Client config auto-loaded by Sentry's webpack plugin. ✅
+
+        **Worker instrumentation (`app/api/internal/ai-worker/route.ts`):**
+        Each of the four operations per iteration (`sweepStale`, `cleanupPendingUploads`, `processPassOne`, `processPassTwo`) is wrapped in an independent try/catch that calls `Sentry.captureException(err)` before logging. The loop continues past any individual failure. ✅
+
+        **Release tags / sourcemaps via `SENTRY_AUTH_TOKEN`:**
+        `next.config.ts` wraps `nextConfig` with `withSentryConfig`, passing `authToken: process.env.SENTRY_AUTH_TOKEN`, `org`, `project`, and `sourcemaps: { filesToDeleteAfterUpload: [".next/static/**/*.map"] }`. This wires up sourcemaps upload on deploy. ✅
+
+        **Minor observations (non-blocking):**
+        - `replaysOnErrorSampleRate: 1.0` captures 100% of sessions with errors — this is intentional for a small-scale MVP.
+        - No `SENTRY_DSN` or `NEXT_PUBLIC_SENTRY_DSN` entries were verified in `.env.example`, but that's a configuration/ops concern rather than a code correctness issue.
+        - Git status shows all four files as untracked (new), `next.config.ts` modified — all expected changes for this task.
+
+        All three pillars of S19 are fully implemented.
+      files_created: []
+      files_modified: []
+      decisions: []
+    - id: S20
+      title: Admin `/admin` (allowlist)
+      summary: |-
+        I'll review the S20 admin implementation by examining the created files.Let me also check the middleware to see if admin routes are handled there.## Analysis
+
+        **`lib/admin/allowlist.ts`**
+        - `assertAdmin(user)` is present, uses `ADMIN_EMAILS` env split by comma, case-insensitive comparison, throws `AdminForbiddenError` with `status = 403`. `server-only` import guard is in place.
+
+        **`middleware.ts`** (modified)
+        - Admin routes (`/admin/:path*`) are intercepted at the edge: unauthenticated users are redirected to `/login`, non-admin users get a proper `NextResponse` with `status: 403`. Matcher covers all admin paths.
+
+        **`app/admin/layout.tsx`**
+        - Server component, re-checks auth + `assertAdmin` (belt-and-suspenders over middleware). Navigation links to all three sub-pages are present.
+
+        **`app/admin/page.tsx`**
+        - Simple redirect to `/admin/ai-jobs`.
+
+        **`app/admin/ai-jobs/page.tsx`**
+        - Lists `ai_jobs` with server-side filters by `status` and `kind`, paginated (50/page). Both filters and pagination are URL-driven (`searchParams`). Uses the service client (bypasses RLS).
+
+        **`app/admin/ai-jobs/_actions.ts`** + **`_components/job-action-button.tsx`**
+        - Server actions `reEnqueueJob` and `markJobFailed` each re-verify admin before mutating. Client button uses `useTransition` for pending state. Both actions are wired correctly.
+
+        **`app/admin/ai-usage/page.tsx`**
+        - Fetches all `ai_usage` rows (lifetime) and filters by `created_at >= monthStart` for the current month. Aggregates tokens and cost_cents per restaurant in memory, joins with restaurant metadata (name, slug, plan). Both monthly and lifetime totals are displayed.
+
+        **`app/admin/menu-views/page.tsx`**
+        - Fetches `menu_views` rows (lifetime and monthly by `day >= monthStart`), aggregates `hits` per restaurant, sorts by lifetime descending, caps at top 100.
+
+        **Issues noted:**
+        - `getAdminEmails()` is duplicated in `middleware.ts` and `lib/admin/allowlist.ts`. This is acceptable because middleware runs in the edge runtime and can't safely import `server-only` modules.
+        - The `assertAdmin` throw in the layout won't produce a clean HTTP 403 from the RSC layer (would be a 500 if middleware were bypassed), but since middleware always intercepts `/admin/:path*` first, this is not a real gap in practice.
+        - `ai_usage` aggregation fetches potentially all rows into memory. For very large tables this is inefficient, but functionally correct and no pagination is required by the spec.
+
+        All three screens are implemented, all success criteria from the task description are met, and the allowlist protection is correctly applied at both middleware and page layers.
+      files_created: []
+      files_modified: []
+      decisions: []
 current_state:
     total_tasks: 30
-    completed_tasks: 18
-next_task: S19
+    completed_tasks: 20
+next_task: S21
 next_task_context: ""

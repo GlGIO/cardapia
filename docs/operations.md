@@ -45,17 +45,68 @@ All templates are defined in `lib/email/resend.ts`.
 
 ---
 
-## Vercel Cron
+## Vercel Cron — worker de IA
 
-The AI worker runs at `POST /api/internal/ai-worker`, scheduled via `vercel.json`:
+### Por que Vercel Cron (e não pg_cron / pg_net)
+
+O worker usa **Vercel Cron** em vez de extensões Postgres (`pg_cron` + `pg_net`) por três motivos:
+
+1. `pg_cron` e `pg_net` exigem que a extensão seja habilitada na instância Supabase — adiciona dependência de infra e dificulta testes locais.
+2. O handler Next.js (`app/api/internal/ai-worker/route.ts`) já roda no Node.js runtime e tem acesso direto ao SDK OpenAI e ao SDK Sharp, sem necessidade de edge functions extras.
+3. A lógica de rate-limit (5 imagens/min, Tier 1 OpenAI) é mais fácil de implementar e testar em TypeScript do que em PL/pgSQL.
+
+**Nenhuma migration cria `cron.schedule` ou usa `pg_net`.** Toda a orquestração está no handler Next.js.
+
+### Configuração
+
+O cron está declarado em `vercel.json`:
 
 ```json
-{ "path": "/api/internal/ai-worker", "schedule": "* * * * *" }
+{
+  "crons": [
+    { "path": "/api/internal/ai-worker", "schedule": "* * * * *" }
+  ]
+}
 ```
 
-The handler loops 4 × 15s to drain the queue within the 5-minute invocation window (`maxDuration = 300`). Authenticate with `Authorization: Bearer $CRON_SECRET` or the `x-vercel-cron` header injected by Vercel automatically.
+O handler executa 4 iterações de 15 segundos dentro da janela de 5 minutos (`maxDuration = 300`). A autenticação aceita dois formatos:
 
-Set `CRON_SECRET` in Vercel environment variables (random 32-char string).
+- **Header automático Vercel:** `x-vercel-cron: 1` (injetado pelo runtime em produção).
+- **Header manual (scripts/testes):** `Authorization: Bearer $CRON_SECRET`.
+
+### Gerando e configurando os segredos
+
+Gere um valor aleatório de 32 bytes para cada segredo:
+
+```bash
+openssl rand -hex 32
+```
+
+Execute o comando **duas vezes** — uma para `CRON_SECRET` e outra para `INTERNAL_REVALIDATE_SECRET`. Use valores distintos.
+
+Configure as variáveis no Vercel:
+
+1. Acesse **Vercel → Project → Settings → Environment Variables**.
+2. Adicione cada variável para os ambientes **Production**, **Preview**, e **Development** conforme necessário.
+
+| Variável | Descrição |
+|---|---|
+| `CRON_SECRET` | Autenticação do endpoint `/api/internal/ai-worker`. Nunca exponha com prefixo `NEXT_PUBLIC_`. |
+| `INTERNAL_REVALIDATE_SECRET` | Autenticação do endpoint `/api/internal/revalidate`. Alternativa ao `CRON_SECRET` para scripts externos de revalidação. Se ausente, o endpoint usa `CRON_SECRET` como fallback. |
+
+Para desenvolvimento local, adicione as mesmas variáveis no `.env.local`:
+
+```bash
+CRON_SECRET=seu_valor_gerado_aqui
+INTERNAL_REVALIDATE_SECRET=outro_valor_gerado_aqui
+```
+
+Para invocar o worker manualmente em desenvolvimento:
+
+```bash
+curl -X POST http://localhost:3000/api/internal/ai-worker \
+  -H "Authorization: Bearer $CRON_SECRET"
+```
 
 ---
 

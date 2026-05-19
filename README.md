@@ -1,36 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Cardápio.AI
 
-## Getting Started
+SaaS de cardápio digital para restaurantes brasileiros. O dono cadastra pratos pelo celular, o sistema gera um QR permanente. O cliente final escaneia e vê o cardápio no navegador, sem instalar nada.
 
-First, run the development server:
+## Stack
+
+- **Next.js 16** (App Router) + TypeScript + Tailwind
+- **Supabase** — auth, banco Postgres, storage
+- **OpenAI** — geração de descrições, legendas e artes de Instagram
+- **Stripe** — planos e assinaturas
+- **Resend** — emails transacionais
+- **Sentry** — monitoramento de erros
+- **Vercel** — deploy + cron jobs
+
+## Arquitetura do worker
+
+O processamento de IA (descrições de pratos, posts de Instagram) roda em fila assíncrona:
+
+1. Uma server action enfileira um `ai_job` no Postgres.
+2. O **Vercel Cron** invoca `POST /api/internal/ai-worker` a cada minuto.
+3. O handler executa 4 iterações de 15 segundos (dentro do `maxDuration = 300s`), drenando a fila com `FOR UPDATE SKIP LOCKED`.
+
+**Não usamos `pg_cron` nem `pg_net`.** Toda a orquestração está no handler Next.js, autenticado via `CRON_SECRET`. Veja `docs/operations.md` para configuração detalhada.
+
+## Desenvolvimento local
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env.local
+# preencha as variáveis obrigatórias em .env.local
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Para rodar o Supabase localmente:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+supabase start
+supabase db reset   # aplica todas as migrations
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Variáveis de ambiente
 
-## Learn More
+Veja `.env.example` para a lista completa. As obrigatórias antes do primeiro deploy:
 
-To learn more about Next.js, take a look at the following resources:
+| Variável | Onde obter |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API |
+| `OPENAI_API_KEY` | platform.openai.com |
+| `STRIPE_SECRET_KEY` | dashboard.stripe.com |
+| `STRIPE_WEBHOOK_SECRET` | gerado ao registrar o endpoint do webhook |
+| `RESEND_API_KEY` | resend.com |
+| `CRON_SECRET` | gerado localmente (veja abaixo) |
+| `INTERNAL_REVALIDATE_SECRET` | gerado localmente (veja abaixo) |
+| `NEXT_PUBLIC_APP_BASE_URL` | URL do deploy (ex: `https://cardapio.ai`) |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Para gerar `CRON_SECRET` e `INTERNAL_REVALIDATE_SECRET`:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+openssl rand -hex 32
+```
 
-## Deploy on Vercel
+## Documentação operacional
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`docs/operations.md` cobre:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Verificação de domínio Resend (DKIM/SPF)
+- Configuração do Vercel Cron e segredos
+- Sentry DSN
