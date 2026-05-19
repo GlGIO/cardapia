@@ -1,6 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createMiddlewareClient } from '@/lib/supabase/middleware'
 
+function getAdminEmails(): string[] {
+  const raw = process.env.ADMIN_EMAILS ?? ''
+  return raw
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+}
+
 export async function middleware(request: NextRequest) {
   const response = NextResponse.next({ request })
   const supabase = createMiddlewareClient(request, response)
@@ -9,7 +17,21 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const isDashboard = request.nextUrl.pathname.startsWith('/dashboard')
+  const { pathname } = request.nextUrl
+  const isDashboard = pathname.startsWith('/dashboard')
+  const isAdmin = pathname.startsWith('/admin')
+
+  if (isAdmin) {
+    if (!user) {
+      const loginUrl = request.nextUrl.clone()
+      loginUrl.pathname = '/login'
+      return NextResponse.redirect(loginUrl)
+    }
+    const email = user.email?.toLowerCase() ?? ''
+    if (!getAdminEmails().includes(email)) {
+      return new NextResponse('Acesso restrito a administradores.', { status: 403 })
+    }
+  }
 
   if (isDashboard && !user) {
     const loginUrl = request.nextUrl.clone()
@@ -35,5 +57,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*'],
+  matcher: ['/dashboard/:path*', '/admin/:path*'],
 }
