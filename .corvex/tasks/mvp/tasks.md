@@ -144,7 +144,7 @@ type: backend
 
 ---
 
-## S04 — Auth (login/signup/magic link) + Resend SMTP 🔄 RUNNING
+## S04 — Auth (login/signup/magic link) + Resend SMTP ✅ PASSED
 
 ```yaml
 type: frontend
@@ -158,7 +158,7 @@ type: frontend
 
 ---
 
-## S05 — Onboarding: restaurante + slug check + logo opcional ⬜ PENDING
+## S05 — Onboarding: restaurante + slug check + logo opcional 🔄 RUNNING
 
 ```yaml
 type: backend

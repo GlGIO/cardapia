@@ -1,26 +1,105 @@
 project: mvp
-updated_at: "2026-05-19T03:30:00Z"
+updated_at: "2026-05-19T04:01:37Z"
 spec_hash: ee014f23cea463ddeff5601d1ab920963500d23603d562a076fc690428a4672c
 intent: ""
 completed:
-  - id: S01
-    title: "Bootstrap do projeto Next.js 14 + Tailwind + TS"
-    summary: "Projeto Next.js (v16 instalado) com TypeScript estrito, Tailwind, ESLint, Prettier, pnpm, estrutura de pastas, fontes Inter, vercel.json com cron, .env.example completo."
-    files_created:
-      - package.json
-      - tsconfig.json
-      - tailwind.config.ts
-      - eslint.config.mjs
-      - .prettierrc
-      - vercel.json
-      - .env.example
-      - public/fonts/Inter-Bold.woff2
-      - public/fonts/Inter-Bold.ttf
-      - public/fonts/Inter-SemiBold.woff2
-      - public/fonts/Inter-SemiBold.ttf
-    files_modified: []
+    - id: S01
+      title: Bootstrap do projeto Next.js 14 + Tailwind + TS
+      summary: Projeto Next.js (v16 instalado) com TypeScript estrito, Tailwind, ESLint, Prettier, pnpm, estrutura de pastas, fontes Inter, vercel.json com cron, .env.example completo.
+      files_created:
+        - package.json
+        - tsconfig.json
+        - tailwind.config.ts
+        - eslint.config.mjs
+        - .prettierrc
+        - vercel.json
+        - .env.example
+        - public/fonts/Inter-Bold.woff2
+        - public/fonts/Inter-Bold.ttf
+        - public/fonts/Inter-SemiBold.woff2
+        - public/fonts/Inter-SemiBold.ttf
+      files_modified: []
+      decisions: []
+    - id: S02
+      title: Schema Postgres + RLS + buckets Storage
+      summary: |-
+        I'll read the migration file to verify the S02 schema implementation.Now let me check the tasks file to see the success criteria and expected files for S02.**Analysis of S02 Implementation**
+
+        **Tables — all 10 required tables present and correct:**
+        - `restaurants`: all columns match spec, including `citext` slug, FK to `plans`, `moddatetime` trigger for `updated_at`
+        - `categories`: `unique(restaurant_id, position)` present
+        - `dishes`: all columns including nullable `category_id ON DELETE SET NULL`, `archived default false`, both `created_at`/`updated_at`
+        - `ai_jobs`: all columns, correct CHECK constraints for `kind` and `status`
+        - Both indices on `ai_jobs`: partial `WHERE status IN ('processing','done')` and composite `(kind, status, priority DESC, created_at ASC)` ✅
+        - `ai_usage`: append-only (SELECT + INSERT policies only — appropriate)
+        - `menu_views`: `bigserial` PK, `unique(restaurant_id, day)`
+        - `pending_uploads`: `dish_id uuid pk` with FK to dishes, kind CHECK
+        - `plans`: all columns + Free/Starter/Pro seed ✅
+        - `stripe_events`: RLS enabled with no policies (service_role only) ✅
+
+        **View `public_menu`:**
+        - Exposes exactly: `id, name, slug, logo_url, seasonal_mode_active` ✅
+        - Uses `security_invoker = false` (SECURITY DEFINER semantics, bypasses RLS on underlying table) ✅
+        - `GRANT SELECT TO anon, authenticated` ✅
+
+        **RLS:**
+        - `restaurants`: full CRUD for owner via `owner_user_id = auth.uid()` ✅
+        - All child tables (`categories`, `dishes`, `ai_jobs`, `ai_usage`, `menu_views`, `pending_uploads`): join through `restaurants` by `owner_user_id = auth.uid()` ✅
+        - `dishes` anon SELECT policy filtering `archived = false` ✅
+
+        **Storage Buckets:**
+        - `menu-public`: `public = true` ✅
+        - `dishes-originals`: `public = false` ✅
+        - `posts`: `public = false` ✅
+        - Path-based policies using `(storage.foldername(name))[1] = r.id::text` linking ownership to restaurant ✅
+        - Public read on `menu-public` for both `anon` and `authenticated` ✅
+
+        **No issues found.** The implementation faithfully and completely covers every item in the task description. The `stripe_events` table correctly omits tenant-data policies (service_role-only access). The `ai_usage` table has no UPDATE/DELETE policies, appropriate for an append-only ledger.
+      files_created: []
+      files_modified: []
+      decisions: []
+    - id: S03
+      title: Integração Supabase (clients SSR + types + middleware)
+      summary: "I'll review the S03 task by examining the relevant files and git diff.All components of the task are present and correctly implemented. Here's my analysis:\n\n**Packages installed**: `@supabase/ssr` and `@supabase/supabase-js` are in `package.json` dependencies. ✓\n\n**`lib/supabase/server.ts`**: Uses `createServerClient` from `@supabase/ssr` with the correct `getAll`/`setAll` cookie pattern and proper HTTP-only cookie handling via `next/headers`. ✓\n\n**`lib/supabase/browser.ts`**: Uses `createBrowserClient` from `@supabase/ssr`, fully typed with `Database`. ✓\n\n**`lib/supabase/middleware.ts`**: Uses `createServerClient` with request/response cookie forwarding (sets on both request and response as required by `@supabase/ssr`). ✓\n\n**`lib/supabase/service.ts`**: Uses `server-only` guard, `service_role` key via `SUPABASE_SERVICE_ROLE_KEY`, and `persistSession: false`. ✓\n\n**`src/types/database.ts`**: Generated type file exists with proper `Database` interface. The `db:types` script in `package.json` points to `supabase gen types typescript --local > src/types/database.ts`. ✓\n\n**`middleware.ts` (root)**: \n- Calls `supabase.auth.getUser()` to refresh the token. ✓\n- Redirects unauthenticated users from `/dashboard/*` to `/login`. ✓\n- Redirects authenticated users without a restaurant from `/dashboard/*` to `/onboarding`. ✓\n- Uses correct matcher `['/dashboard/:path*']`. ✓\n\n**`POST /api/auth/signout`**: Calls `supabase.auth.signOut()` and returns `{ ok: true }`. ✓\n\nNo issues found. All success criteria are met."
+      files_created: []
+      files_modified: []
+      decisions: []
+    - id: S04
+      title: Auth (login/signup/magic link) + Resend SMTP
+      summary: |-
+        I'll review the S04 Auth task by checking all the expected files and implementation.All expected files exist. Let me read the implementation details.## Analysis
+
+        **Files present (all required):**
+        - `app/(auth)/login/page.tsx` ✅ — tab switcher for password + magic link
+        - `app/(auth)/signup/page.tsx` ✅ — email/password signup with confirmation
+        - `app/(auth)/recovery/page.tsx` ✅ — password recovery form
+        - `app/(auth)/callback/route.ts` ✅ — PKCE code exchange handler
+        - `app/(auth)/layout.tsx` ✅ — centered auth layout
+        - `app/(auth)/_actions/auth.ts` ✅ — all four server actions
+        - `supabase/auth-templates/confirm-signup.html` ✅
+        - `supabase/auth-templates/magic-link.html` ✅
+        - `supabase/auth-templates/password-recovery.html` ✅
+        - `supabase/auth-templates/README.md` ✅
+
+        **Implementation quality:**
+        - Email/password and magic link both implemented correctly using `@supabase/ssr` pattern
+        - `signInWithMagicLink` uses `shouldCreateUser: false` — correct, forces explicit signup
+        - Callback route has open-redirect protection (`next.startsWith('/') && !next.startsWith('//')`)
+        - Password confirmation checked server-side in addition to `minLength` on the input
+        - `already registered` error from Supabase surfaced with user-friendly message
+        - All three templates use valid Supabase variables (`{{ .ConfirmationURL }}`), and the README explicitly warns that `{{ .CurrentYear }}` is not valid
+        - Branding consistent: orange `#f97316` header across all templates
+
+        **SMTP:** Not configured in `supabase/config.toml` (no such file exists), but the task description frames this as a dashboard configuration. The README documents the full SMTP settings (`smtp.resend.com:465`, user `resend`, password `RESEND_API_KEY`) accurately. This is acceptable since Supabase hosted SMTP can only be configured via dashboard.
+
+        **TypeScript:** `tsc --noEmit` exits clean with no errors.
+
+        **No issues found.**
+      files_created: []
+      files_modified: []
+      decisions: []
 current_state:
-  completed_tasks: 1
-  total_tasks: 30
-next_task: S02
-next_task_context: "S02 ran once but its untracked migration file was wiped by recovery's git clean -fd. Re-run to regenerate. The schema must NOT include a payment_provider column — Stripe is the only billing provider per spec.md and S16."
+    total_tasks: 30
+    completed_tasks: 4
+next_task: S05
+next_task_context: ""

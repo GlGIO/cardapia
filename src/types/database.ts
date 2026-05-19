@@ -9,17 +9,52 @@ export interface Database {
         Row: {
           id: string
           owner_user_id: string
-          slug: string
           name: string
-          plan: string
-          qr_locked: boolean
+          slug: string
+          logo_url: string | null
           seasonal_mode_active: boolean
+          qr_locked: boolean
+          qr_png_url: string | null
+          plan: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          current_period_end: string | null
           created_at: string
           updated_at: string
-          logo_url: string | null
         }
-        Insert: Omit<Database['public']['Tables']['restaurants']['Row'], 'id' | 'created_at' | 'updated_at'>
-        Update: Partial<Database['public']['Tables']['restaurants']['Insert']>
+        Insert: {
+          id?: string
+          owner_user_id: string
+          name: string
+          slug: string
+          logo_url?: string | null
+          seasonal_mode_active?: boolean
+          qr_locked?: boolean
+          qr_png_url?: string | null
+          plan?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          current_period_end?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          owner_user_id?: string
+          name?: string
+          slug?: string
+          logo_url?: string | null
+          seasonal_mode_active?: boolean
+          qr_locked?: boolean
+          qr_png_url?: string | null
+          plan?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          current_period_end?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       categories: {
         Row: {
@@ -29,8 +64,21 @@ export interface Database {
           position: number
           created_at: string
         }
-        Insert: Omit<Database['public']['Tables']['categories']['Row'], 'id' | 'created_at'>
-        Update: Partial<Database['public']['Tables']['categories']['Insert']>
+        Insert: {
+          id?: string
+          restaurant_id: string
+          name: string
+          position: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          restaurant_id?: string
+          name?: string
+          position?: number
+          created_at?: string
+        }
+        Relationships: []
       }
       dishes: {
         Row: {
@@ -38,18 +86,59 @@ export interface Database {
           restaurant_id: string
           category_id: string | null
           name: string
+          ingredients: string | null
           description: string | null
-          price_in_cents: number
+          price_cents: number
           photo_url: string | null
+          photo_enhanced_url: string | null
           is_seasonal_eligible: boolean
-          is_visible: boolean
-          archived: boolean
+          seasonal_price_cents: number | null
+          seasonal_name_override: string | null
+          seasonal_description_override: string | null
           position: number
+          archived: boolean
           created_at: string
           updated_at: string
         }
-        Insert: Omit<Database['public']['Tables']['dishes']['Row'], 'id' | 'created_at' | 'updated_at'>
-        Update: Partial<Database['public']['Tables']['dishes']['Insert']>
+        Insert: {
+          id?: string
+          restaurant_id: string
+          category_id?: string | null
+          name: string
+          ingredients?: string | null
+          description?: string | null
+          price_cents: number
+          photo_url?: string | null
+          photo_enhanced_url?: string | null
+          is_seasonal_eligible?: boolean
+          seasonal_price_cents?: number | null
+          seasonal_name_override?: string | null
+          seasonal_description_override?: string | null
+          position?: number
+          archived?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          restaurant_id?: string
+          category_id?: string | null
+          name?: string
+          ingredients?: string | null
+          description?: string | null
+          price_cents?: number
+          photo_url?: string | null
+          photo_enhanced_url?: string | null
+          is_seasonal_eligible?: boolean
+          seasonal_price_cents?: number | null
+          seasonal_name_override?: string | null
+          seasonal_description_override?: string | null
+          position?: number
+          archived?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       ai_jobs: {
         Row: {
@@ -59,65 +148,159 @@ export interface Database {
           kind: 'description' | 'caption' | 'post_image'
           status: 'queued' | 'processing' | 'done' | 'failed'
           priority: number
-          result: Json | null
+          attempts: number
           error: string | null
+          result_url: string | null
+          result_text: string | null
+          captions: Json | null
+          parent_job_id: string | null
+          started_at: string | null
+          processing_timeout_at: string | null
+          finished_at: string | null
           created_at: string
-          updated_at: string
         }
-        Insert: Omit<Database['public']['Tables']['ai_jobs']['Row'], 'id' | 'created_at' | 'updated_at'>
-        Update: Partial<Database['public']['Tables']['ai_jobs']['Insert']>
+        Insert: {
+          id?: string
+          restaurant_id: string
+          dish_id?: string | null
+          kind: 'description' | 'caption' | 'post_image'
+          status?: 'queued' | 'processing' | 'done' | 'failed'
+          priority?: number
+          attempts?: number
+          error?: string | null
+          result_url?: string | null
+          result_text?: string | null
+          captions?: Json | null
+          parent_job_id?: string | null
+          started_at?: string | null
+          processing_timeout_at?: string | null
+          finished_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          restaurant_id?: string
+          dish_id?: string | null
+          kind?: 'description' | 'caption' | 'post_image'
+          status?: 'queued' | 'processing' | 'done' | 'failed'
+          priority?: number
+          attempts?: number
+          error?: string | null
+          result_url?: string | null
+          result_text?: string | null
+          captions?: Json | null
+          parent_job_id?: string | null
+          started_at?: string | null
+          processing_timeout_at?: string | null
+          finished_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
       }
       ai_usage: {
         Row: {
           id: string
           restaurant_id: string
           kind: string
-          tokens_in: number | null
-          tokens_out: number | null
-          cost_usd_micro: number | null
+          tokens: number
+          cost_cents: number
           created_at: string
         }
-        Insert: Omit<Database['public']['Tables']['ai_usage']['Row'], 'id' | 'created_at'>
+        Insert: {
+          id?: string
+          restaurant_id: string
+          kind: string
+          tokens?: number
+          cost_cents?: number
+          created_at?: string
+        }
         Update: never
+        Relationships: []
       }
       menu_views: {
         Row: {
           id: number
           restaurant_id: string
           day: string
-          views: number
+          hits: number
         }
-        Insert: Omit<Database['public']['Tables']['menu_views']['Row'], 'id'>
-        Update: Partial<Database['public']['Tables']['menu_views']['Insert']>
+        Insert: {
+          restaurant_id: string
+          day: string
+          hits?: number
+        }
+        Update: {
+          restaurant_id?: string
+          day?: string
+          hits?: number
+        }
+        Relationships: []
       }
       pending_uploads: {
         Row: {
           dish_id: string
-          kind: 'original' | 'optimized'
-          storage_path: string
-          created_at: string
+          restaurant_id: string
+          kind: 'dish_photo' | 'logo'
+          upload_path: string
+          expires_at: string
         }
-        Insert: Omit<Database['public']['Tables']['pending_uploads']['Row'], 'created_at'>
-        Update: Partial<Database['public']['Tables']['pending_uploads']['Insert']>
+        Insert: {
+          dish_id: string
+          restaurant_id: string
+          kind: 'dish_photo' | 'logo'
+          upload_path: string
+          expires_at: string
+        }
+        Update: {
+          dish_id?: string
+          restaurant_id?: string
+          kind?: 'dish_photo' | 'logo'
+          upload_path?: string
+          expires_at?: string
+        }
+        Relationships: []
       }
       plans: {
         Row: {
-          id: string
-          name: string
+          code: string
+          stripe_price_id: string | null
+          monthly_brl_cents: number
           dish_limit: number
-          ai_generations_per_month: number
-          price_brl_cents: number
+          ai_limit_monthly: number
+          seasonal_enabled: boolean
+          queue_priority: number
         }
-        Insert: Omit<Database['public']['Tables']['plans']['Row'], 'id'>
-        Update: Partial<Database['public']['Tables']['plans']['Insert']>
+        Insert: {
+          code: string
+          stripe_price_id?: string | null
+          monthly_brl_cents: number
+          dish_limit: number
+          ai_limit_monthly: number
+          seasonal_enabled?: boolean
+          queue_priority?: number
+        }
+        Update: {
+          code?: string
+          stripe_price_id?: string | null
+          monthly_brl_cents?: number
+          dish_limit?: number
+          ai_limit_monthly?: number
+          seasonal_enabled?: boolean
+          queue_priority?: number
+        }
+        Relationships: []
       }
       stripe_events: {
         Row: {
           id: string
           processed_at: string
         }
-        Insert: Database['public']['Tables']['stripe_events']['Row']
+        Insert: {
+          id: string
+          processed_at?: string
+        }
         Update: never
+        Relationships: []
       }
     }
     Views: {
@@ -129,9 +312,11 @@ export interface Database {
           logo_url: string | null
           seasonal_mode_active: boolean
         }
+        Relationships: []
       }
     }
     Functions: Record<string, never>
     Enums: Record<string, never>
+    CompositeTypes: Record<string, never>
   }
 }
