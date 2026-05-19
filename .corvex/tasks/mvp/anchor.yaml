@@ -1,0 +1,32 @@
+project: mvp
+updated_at: "2026-05-18T23:55:00Z"
+spec_hash: ee014f23cea463ddeff5601d1ab920963500d23603d562a076fc690428a4672c
+intent: ""
+completed:
+  - id: S01
+    title: "Bootstrap do projeto Next.js 14 + Tailwind + TS"
+    summary: "Projeto Next.js (v16 instalado) com TypeScript estrito, Tailwind, ESLint, Prettier, pnpm, estrutura de pastas, fontes Inter, vercel.json com cron, .env.example completo."
+    files_created:
+      - package.json
+      - tsconfig.json
+      - tailwind.config.ts
+      - eslint.config.mjs
+      - .prettierrc
+      - vercel.json
+      - .env.example
+      - public/fonts/Inter-Bold.woff2
+      - public/fonts/Inter-Bold.ttf
+      - public/fonts/Inter-SemiBold.woff2
+      - public/fonts/Inter-SemiBold.ttf
+    files_modified: []
+  - id: S02
+    title: "Schema Postgres + RLS + buckets Storage"
+    summary: "Migration inicial em supabase/migrations/ com 9 tabelas (plans, restaurants, categories, dishes, ai_jobs, ai_usage, menu_views, pending_uploads, stripe_events), view public_menu, RLS habilitada, policies anon para leitura pública e service_role para owner."
+    files_created:
+      - supabase/migrations/20260518000000_initial_schema.sql
+    files_modified: []
+current_state:
+  completed_tasks: 2
+  total_tasks: 30
+next_task: S03
+next_task_context: ""

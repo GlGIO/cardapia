@@ -82,7 +82,7 @@ dag:
         - S29
 ---
 
-## S01 — Bootstrap do projeto Next.js 14 + Tailwind + TS 🔄 RUNNING
+## S01 — Bootstrap do projeto Next.js 14 + Tailwind + TS ✅ DONE
 
 ```yaml
 type: general
@@ -98,11 +98,10 @@ type: general
 
 ---
 
-## S02 — Schema Postgres + RLS + buckets Storage ⬜ PENDING
+## S02 — Schema Postgres + RLS + buckets Storage ✅ DONE
 
 ```yaml
 type: database
-depends_on: [S01]
 ```
 
 ### O que fazer
@@ -134,7 +133,6 @@ depends_on: [S01]
 
 ```yaml
 type: backend
-depends_on: [S01]
 ```
 
 ### O que fazer
@@ -150,7 +148,6 @@ depends_on: [S01]
 
 ```yaml
 type: frontend
-depends_on: [S02, S03]
 ```
 
 ### O que fazer
@@ -165,7 +162,6 @@ depends_on: [S02, S03]
 
 ```yaml
 type: backend
-depends_on: [S04]
 ```
 
 ### O que fazer
@@ -183,7 +179,6 @@ depends_on: [S04]
 
 ```yaml
 type: backend
-depends_on: [S04]
 ```
 
 ### O que fazer
@@ -202,7 +197,6 @@ depends_on: [S04]
 
 ```yaml
 type: backend
-depends_on: [S05, S06]
 ```
 
 ### O que fazer
@@ -219,7 +213,6 @@ depends_on: [S05, S06]
 
 ```yaml
 type: backend
-depends_on: [S05]
 ```
 
 ### O que fazer
@@ -238,7 +231,6 @@ depends_on: [S05]
 
 ```yaml
 type: backend
-depends_on: [S05]
 ```
 
 ### O que fazer
@@ -252,7 +244,6 @@ depends_on: [S05]
 
 ```yaml
 type: frontend
-depends_on: [S07]
 ```
 
 ### O que fazer
@@ -271,7 +262,6 @@ depends_on: [S07]
 
 ```yaml
 type: worker
-depends_on: [S07, S09]
 ```
 
 ### O que fazer
@@ -291,7 +281,6 @@ depends_on: [S07, S09]
 
 ```yaml
 type: worker
-depends_on: [S07, S11]
 ```
 
 ### O que fazer
@@ -313,7 +302,6 @@ depends_on: [S07, S11]
 
 ```yaml
 type: backend
-depends_on: [S11]
 ```
 
 ### O que fazer
@@ -331,7 +319,6 @@ depends_on: [S11]
 
 ```yaml
 type: backend
-depends_on: [S07]
 ```
 
 ### O que fazer
@@ -344,7 +331,6 @@ depends_on: [S07]
 
 ```yaml
 type: frontend
-depends_on: [S04, S05]
 ```
 
 ### O que fazer
@@ -362,7 +348,6 @@ depends_on: [S04, S05]
 
 ```yaml
 type: backend
-depends_on: [S15, S11]
 ```
 
 ### O que fazer
@@ -378,7 +363,6 @@ depends_on: [S15, S11]
 
 ```yaml
 type: backend
-depends_on: [S15, S16]
 ```
 
 ### O que fazer
@@ -402,7 +386,6 @@ depends_on: [S15, S16]
 
 ```yaml
 type: backend
-depends_on: [S15, S16]
 ```
 
 ### O que fazer
@@ -416,7 +399,6 @@ depends_on: [S15, S16]
 
 ```yaml
 type: backend
-depends_on: [S15, S16]
 ```
 
 ### O que fazer
@@ -430,7 +412,6 @@ depends_on: [S15, S16]
 
 ```yaml
 type: frontend
-depends_on: [S17, S18]
 ```
 
 ### O que fazer
@@ -447,7 +428,6 @@ depends_on: [S17, S18]
 
 ```yaml
 type: general
-depends_on: [S04]
 ```
 
 ### O que fazer
@@ -461,7 +441,6 @@ depends_on: [S04]
 
 ```yaml
 type: review
-depends_on: [S20, S21]
 ```
 
 ### O que fazer
@@ -480,7 +459,6 @@ depends_on: [S20, S21]
 
 ```yaml
 type: review
-depends_on: [S20, S22]
 ```
 
 ### O que fazer
@@ -498,7 +476,6 @@ depends_on: [S20, S22]
 
 ```yaml
 type: general
-depends_on: [S22]
 ```
 
 ### O que fazer
@@ -511,7 +488,6 @@ depends_on: [S22]
 
 ```yaml
 type: review
-depends_on: [S12, S13]
 ```
 
 ### O que fazer
@@ -526,7 +502,6 @@ depends_on: [S12, S13]
 
 ```yaml
 type: review
-depends_on: [S07, S11, S20]
 ```
 
 ### O que fazer
@@ -544,7 +519,6 @@ depends_on: [S07, S11, S20]
 
 ```yaml
 type: frontend
-depends_on: [S07, S20]
 ```
 
 ### O que fazer
@@ -557,7 +531,6 @@ depends_on: [S07, S20]
 
 ```yaml
 type: general
-depends_on: [S04]
 ```
 
 ### O que fazer
@@ -571,7 +544,6 @@ depends_on: [S04]
 
 ```yaml
 type: review
-depends_on: [S07, S15, S20, S22, S24, S25]
 ```
 
 ### O que fazer
@@ -600,7 +572,6 @@ depends_on: [S07, S15, S20, S22, S24, S25]
 
 ```yaml
 type: general
-depends_on: [S29]
 ```
 
 ### O que fazer
