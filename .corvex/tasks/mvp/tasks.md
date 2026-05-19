@@ -193,7 +193,7 @@ type: backend
 
 ---
 
-## S07 — Categorias + CRUD de pratos (upload direto + sharp) ⬜ PENDING
+## S07 — Categorias + CRUD de pratos (upload direto + sharp) 🔄 RUNNING
 
 ```yaml
 type: backend
