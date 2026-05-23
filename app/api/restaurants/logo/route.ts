@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache'
 import sharp from 'sharp'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -16,7 +17,7 @@ export async function POST(): Promise<Response> {
     const service = createServiceClient()
     const { data: restaurant, error: fetchError } = await service
       .from('restaurants')
-      .select('id')
+      .select('id, slug')
       .eq('owner_user_id', user.id)
       .single()
 
@@ -72,6 +73,8 @@ export async function POST(): Promise<Response> {
       )
       return Response.json({ error: 'Erro ao atualizar logo do restaurante.' }, { status: 500 })
     }
+
+    revalidateTag(`restaurant:${restaurant.slug}`, 'max')
 
     // Remove raw upload — fire and forget, not critical
     service.storage.from('menu-public').remove([rawPath]).catch(() => undefined)

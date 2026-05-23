@@ -163,7 +163,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ job_id: job.id }, { status: 202 })
   } catch (err) {
     if (err instanceof BillingError) {
-      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status })
+      return NextResponse.json(
+        { error: err.message, code: err.code, ...err.payload },
+        { status: err.status },
+      )
     }
     log.error('unexpected error', { route: 'POST /api/ai-jobs' })
     return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 })

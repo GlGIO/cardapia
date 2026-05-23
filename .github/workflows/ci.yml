@@ -1,0 +1,243 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '20'
+  PNPM_VERSION: '9'
+
+jobs:
+  quality:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+
+      - run: pnpm type-check
+
+  unit-tests:
+    name: Unit Tests (Vitest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start Supabase
+        run: |
+          supabase start
+          SUPABASE_STATUS=$(supabase status)
+          ANON_KEY=$(echo "$SUPABASE_STATUS" | grep "anon key" | awk '{print $NF}')
+          SRK=$(echo "$SUPABASE_STATUS" | grep "service_role key" | awk '{print $NF}')
+          echo "SUPABASE_LOCAL_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_LOCAL_SERVICE_ROLE_KEY=$SRK" >> "$GITHUB_ENV"
+
+      - name: Apply migrations
+        run: supabase db push
+
+      - name: Run Vitest
+        run: pnpm test --run
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.SUPABASE_LOCAL_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SUPABASE_LOCAL_SERVICE_ROLE_KEY }}
+          OPENAI_API_KEY: sk-test-placeholder-not-used-by-mocked-tests
+          RESEND_API_KEY: re_test_placeholder_not_used_by_mocked_tests
+          STRIPE_SECRET_KEY: sk_test_placeholder
+          STRIPE_WEBHOOK_SECRET: whsec_test_placeholder
+          CRON_SECRET: test-cron-secret-for-ci-pipeline-32chars
+          INTERNAL_REVALIDATE_SECRET: test-revalidate-secret-ci-32chars-ok
+          NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
+          ADMIN_EMAILS: admin@test.com
+
+  build-and-audit:
+    name: Build & Audit Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key-for-build
+          NEXT_PUBLIC_APP_BASE_URL: https://cardapio.ai
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
+          NEXT_PUBLIC_SENTRY_DSN: https://placeholder@sentry.io/0
+          OPENAI_API_KEY: sk-placeholder
+          SUPABASE_SERVICE_ROLE_KEY: placeholder-service-role-key
+          STRIPE_SECRET_KEY: sk_test_placeholder
+          STRIPE_WEBHOOK_SECRET: whsec_placeholder
+          BILLING_STRIPE_PRICE_STARTER: price_placeholder
+          BILLING_STRIPE_PRICE_PRO: price_placeholder
+          RESEND_API_KEY: re_placeholder
+          SENTRY_DSN: https://placeholder@sentry.io/0
+          CRON_SECRET: placeholder-cron-secret-min-32-chars-here
+          INTERNAL_REVALIDATE_SECRET: placeholder-revalidate-secret-min-32chars
+          ADMIN_EMAILS: admin@cardapio.ai
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+
+      - name: Audit client bundle
+        run: node scripts/audit-bundle.mjs
+
+  e2e-tests:
+    name: E2E Tests (Playwright)
+    runs-on: ubuntu-latest
+    needs: [quality]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm dlx playwright install --with-deps chromium
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start Supabase
+        run: |
+          supabase start
+          SUPABASE_STATUS=$(supabase status)
+          ANON_KEY=$(echo "$SUPABASE_STATUS" | grep "anon key" | awk '{print $NF}')
+          SRK=$(echo "$SUPABASE_STATUS" | grep "service_role key" | awk '{print $NF}')
+          echo "SUPABASE_LOCAL_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_LOCAL_SERVICE_ROLE_KEY=$SRK" >> "$GITHUB_ENV"
+
+      - name: Apply migrations
+        run: supabase db push
+
+      - name: Build app
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.SUPABASE_LOCAL_ANON_KEY }}
+          NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
+          NEXT_PUBLIC_SENTRY_DSN: https://placeholder@sentry.io/0
+          OPENAI_API_KEY: sk-placeholder
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SUPABASE_LOCAL_SERVICE_ROLE_KEY }}
+          STRIPE_SECRET_KEY: sk_test_placeholder
+          STRIPE_WEBHOOK_SECRET: whsec_placeholder
+          BILLING_STRIPE_PRICE_STARTER: price_placeholder
+          BILLING_STRIPE_PRICE_PRO: price_placeholder
+          RESEND_API_KEY: re_placeholder
+          SENTRY_DSN: https://placeholder@sentry.io/0
+          CRON_SECRET: test-cron-secret-for-ci-pipeline-32chars
+          INTERNAL_REVALIDATE_SECRET: test-revalidate-secret-ci-32chars-ok
+          ADMIN_EMAILS: admin@test.com
+
+      - name: Create .env.local for Playwright
+        run: |
+          printf '%s\n' \
+            "NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321" \
+            "NEXT_PUBLIC_SUPABASE_ANON_KEY=$SUPABASE_LOCAL_ANON_KEY" \
+            "SUPABASE_SERVICE_ROLE_KEY=$SUPABASE_LOCAL_SERVICE_ROLE_KEY" \
+            "NEXT_PUBLIC_APP_BASE_URL=http://localhost:3000" \
+            "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_placeholder" \
+            "STRIPE_SECRET_KEY=sk_test_placeholder" \
+            "STRIPE_WEBHOOK_SECRET=whsec_placeholder" \
+            "BILLING_STRIPE_PRICE_STARTER=price_placeholder" \
+            "BILLING_STRIPE_PRICE_PRO=price_placeholder" \
+            "OPENAI_API_KEY=sk-placeholder" \
+            "RESEND_API_KEY=re_placeholder" \
+            "CRON_SECRET=test-cron-secret-for-ci-pipeline-32chars" \
+            "INTERNAL_REVALIDATE_SECRET=test-revalidate-secret-ci-32chars-ok" \
+            "ADMIN_EMAILS=admin@test.com" \
+            "E2E_ENABLE_AI_WORKER=false" \
+            > .env.local
+
+      - name: Start Next.js server
+        run: pnpm start &
+        env:
+          PORT: 3000
+          NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.SUPABASE_LOCAL_ANON_KEY }}
+          NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SUPABASE_LOCAL_SERVICE_ROLE_KEY }}
+          OPENAI_API_KEY: sk-placeholder
+          STRIPE_SECRET_KEY: sk_test_placeholder
+          STRIPE_WEBHOOK_SECRET: whsec_placeholder
+          BILLING_STRIPE_PRICE_STARTER: price_placeholder
+          BILLING_STRIPE_PRICE_PRO: price_placeholder
+          RESEND_API_KEY: re_placeholder
+          CRON_SECRET: test-cron-secret-for-ci-pipeline-32chars
+          INTERNAL_REVALIDATE_SECRET: test-revalidate-secret-ci-32chars-ok
+          ADMIN_EMAILS: admin@test.com
+
+      - name: Wait for server
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3000 > /dev/null && echo "Server ready" && break
+            echo "Waiting... ($i/30)"
+            sleep 2
+          done
+
+      - name: Run Playwright
+        run: pnpm test:e2e
+        env:
+          NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
+          CI: 'true'
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

@@ -129,7 +129,7 @@ type: database
 
 ---
 
-## S03 — Integração Supabase (clients SSR + types + middleware) 🔄 RUNNING
+## S03 — Integração Supabase (clients SSR + types + middleware) ✅ PASSED
 
 ```yaml
 type: backend
@@ -175,7 +175,7 @@ type: backend
 
 ---
 
-## S06 — Plans/quota helpers + enforcement 🔄 RUNNING
+## S06 — Plans/quota helpers + enforcement ✅ PASSED
 
 ```yaml
 type: backend
@@ -193,7 +193,7 @@ type: backend
 
 ---
 
-## S07 — Categorias + CRUD de pratos (upload direto + sharp) 🔄 RUNNING
+## S07 — Categorias + CRUD de pratos (upload direto + sharp) ✅ PASSED
 
 ```yaml
 type: backend
@@ -227,7 +227,7 @@ type: backend
 
 ---
 
-## S09 — Toggle modo sazonal 🔄 RUNNING
+## S09 — Toggle modo sazonal ✅ PASSED
 
 ```yaml
 type: backend
@@ -240,7 +240,7 @@ type: backend
 
 ---
 
-## S10 — Dashboard dono: pratos, categorias, sazonal, logo, QR 🔄 RUNNING
+## S10 — Dashboard dono: pratos, categorias, sazonal, logo, QR ✅ PASSED
 
 ```yaml
 type: frontend
@@ -277,7 +277,7 @@ type: worker
 
 ---
 
-## S12 — Pipeline gpt-image-2 + composite SVG/sharp 🔄 RUNNING
+## S12 — Pipeline gpt-image-2 + composite SVG/sharp ✅ PASSED
 
 ```yaml
 type: worker
@@ -298,7 +298,7 @@ type: worker
 
 ---
 
-## S13 — Enfileiramento de jobs (descrição/post duplo) ✅ DONE
+## S13 — Enfileiramento de jobs (descrição/post duplo) ✅ PASSED
 
 ```yaml
 type: backend
@@ -315,7 +315,7 @@ type: backend
 
 ---
 
-## S14 — Revalidate interno (worker → Next) ⬜ PENDING
+## S14 — Revalidate interno (worker → Next) ✅ PASSED
 
 ```yaml
 type: backend
@@ -327,7 +327,7 @@ type: backend
 
 ---
 
-## S15 — Cardápio público SSR `/r/[slug]` + JSON-LD + hit counter ⬜ PENDING
+## S15 — Cardápio público SSR `/r/[slug]` + JSON-LD + hit counter ✅ PASSED
 
 ```yaml
 type: frontend
@@ -344,7 +344,7 @@ type: frontend
 
 ---
 
-## S16 — Stripe checkout + customer portal ⬜ PENDING
+## S16 — Stripe checkout + customer portal ✅ PASSED
 
 ```yaml
 type: backend
@@ -359,7 +359,7 @@ type: backend
 
 ---
 
-## S17 — Stripe webhook (eventos + idempotência + downgrade não-destrutivo) ⬜ PENDING
+## S17 — Stripe webhook (eventos + idempotência + downgrade não-destrutivo) ✅ PASSED
 
 ```yaml
 type: backend
@@ -382,7 +382,7 @@ type: backend
 
 ---
 
-## S18 — Emails Resend (boas-vindas, recibo, downgrade) ⬜ PENDING
+## S18 — Emails Resend (boas-vindas, recibo, downgrade) ✅ PASSED
 
 ```yaml
 type: backend
@@ -395,7 +395,7 @@ type: backend
 
 ---
 
-## S19 — Sentry client+server ⬜ PENDING
+## S19 — Sentry client+server ✅ PASSED
 
 ```yaml
 type: backend
@@ -408,7 +408,7 @@ type: backend
 
 ---
 
-## S20 — Admin `/admin` (allowlist) ⬜ PENDING
+## S20 — Admin `/admin` (allowlist) ✅ PASSED
 
 ```yaml
 type: frontend
@@ -424,7 +424,7 @@ type: frontend
 
 ---
 
-## S21 — Docs operacionais (Vercel Cron, secrets, sem pg_cron) ⬜ PENDING
+## S21 — Docs operacionais (Vercel Cron, secrets, sem pg_cron) ✅ PASSED
 
 ```yaml
 type: general
@@ -437,7 +437,7 @@ type: general
 
 ---
 
-## S22 — Testes Vitest: handlers, worker, RLS, quota ⬜ PENDING
+## S22 — Testes Vitest: handlers, worker, RLS, quota ✅ PASSED
 
 ```yaml
 type: review
@@ -455,7 +455,7 @@ type: review
 
 ---
 
-## S23 — E2E Playwright (fluxos críticos) ⬜ PENDING
+## S23 — E2E Playwright (fluxos críticos) ✅ PASSED
 
 ```yaml
 type: review
@@ -472,7 +472,7 @@ type: review
 
 ---
 
-## S24 — GitHub Actions CI ⬜ PENDING
+## S24 — GitHub Actions CI ✅ PASSED
 
 ```yaml
 type: general
@@ -484,7 +484,7 @@ type: general
 
 ---
 
-## S25 — Hardening de segurança (chaves OpenAI server-only) ⬜ PENDING
+## S25 — Hardening de segurança (chaves OpenAI server-only) ✅ PASSED
 
 ```yaml
 type: review
@@ -498,7 +498,7 @@ type: review
 
 ---
 
-## S26 — Revalidate em todas as mutações que afetam SSR ⬜ PENDING
+## S26 — Revalidate em todas as mutações que afetam SSR ✅ PASSED
 
 ```yaml
 type: review
@@ -515,7 +515,7 @@ type: review
 
 ---
 
-## S27 — Dashboard: hit counter (30 dias) ⬜ PENDING
+## S27 — Dashboard: hit counter (30 dias) ✅ PASSED
 
 ```yaml
 type: frontend
@@ -527,7 +527,7 @@ type: frontend
 
 ---
 
-## S28 — README + docs operacionais ⬜ PENDING
+## S28 — README + docs operacionais ✅ PASSED
 
 ```yaml
 type: general
@@ -540,7 +540,7 @@ type: general
 
 ---
 
-## S29 — Validação final dos Validation Criteria do spec ⬜ PENDING
+## S29 — Validação final dos Validation Criteria do spec ✅ PASSED
 
 ```yaml
 type: review
@@ -568,7 +568,7 @@ type: review
 
 ---
 
-## S30 — Deploy Vercel + Supabase produção ⬜ PENDING
+## S30 — Deploy Vercel + Supabase produção ✅ PASSED
 
 ```yaml
 type: general

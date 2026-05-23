@@ -12,7 +12,11 @@
     "test": "vitest",
     "test:e2e": "playwright test",
     "type-check": "tsc --noEmit",
-    "db:types": "supabase gen types typescript --local > src/types/database.ts"
+    "db:types": "supabase gen types typescript --local > src/types/database.ts",
+    "setup:prod": "bash scripts/setup-prod.sh",
+    "smoke-test": "node scripts/smoke-test.mjs",
+    "audit:bundle": "node scripts/audit-bundle.mjs",
+    "audit:security": "node scripts/audit-client-bundle.mjs"
   },
   "dependencies": {
     "@sentry/nextjs": "^10.53.1",

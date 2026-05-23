@@ -6,12 +6,19 @@ import { getLimits } from './plans'
 export class BillingError extends Error {
   readonly status: 402 | 403
   readonly code: string
+  readonly payload?: { plan: string; limit: number; used: number }
 
-  constructor(message: string, code: string, status: 402 | 403 = 402) {
+  constructor(
+    message: string,
+    code: string,
+    status: 402 | 403 = 402,
+    payload?: { plan: string; limit: number; used: number },
+  ) {
     super(message)
     this.name = 'BillingError'
     this.status = status
     this.code = code
+    this.payload = payload
   }
 }
 
@@ -103,6 +110,8 @@ export async function assertAiQuotaAtEnqueue(
     throw new BillingError(
       `Você atingiu o limite ${periodo} de gerações de IA (${plan.ai_limit_monthly}). Faça upgrade para continuar.`,
       'ai_quota_exceeded',
+      402,
+      { plan: plan.code, limit: plan.ai_limit_monthly, used: total },
     )
   }
 }
